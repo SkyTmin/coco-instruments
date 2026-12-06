@@ -1389,7 +1389,7 @@ interface FinanceState {
   importAll: (payload: unknown) => boolean;
   /** Adds people (and their notes, links, events) from a people-pack file.
    *  Append-only: existing records are never changed or removed. */
-  mergePeoplePack: (payload: unknown) => PeoplePackMerge | null;
+  mergePeoplePack: (payload: unknown, accept?: ReadonlySet<string>) => PeoplePackMerge | null;
 
   addItem: (draft: WardrobeItemDraft) => WardrobeItem;
   updateItem: (id: string, patch: Partial<WardrobeItem>) => void;
@@ -2847,7 +2847,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     };
   },
 
-  mergePeoplePack: (payload) => {
+  mergePeoplePack: (payload, accept) => {
     const s = get();
     const res = mergePeoplePack(
       {
@@ -2862,11 +2862,12 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         notes: s.notes,
       },
       payload,
+      accept,
     );
     if (!res || !res.total) return res;
     set({ ...res.state });
     const st = get();
-    if (res.added.notes) persistNotes(st.notes, st.noteLists, st.tagPages);
+    if (res.state.notes !== s.notes) persistNotes(st.notes, st.noteLists, st.tagPages);
     persistPeople(peopleSnapshot(st));
     return res;
   },

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isFullBackup,
   mergePeoplePack,
+  peoplePackChanges,
   peoplePackSummary,
   type PeoplePackState,
 } from './people-pack';
@@ -111,5 +112,85 @@ describe('v2.172.1: full restore never takes a people pack', () => {
     );
     expect(isFullBackup({ app: 'other', data: {} })).toBe(false);
     expect(isFullBackup(null)).toBe(false);
+  });
+});
+
+describe('people-pack v2.175: изменения существующих записей', () => {
+  const gift = (status: 'idea' | 'bought' | 'given', extra: object = {}) => ({
+    id: 'g1',
+    personId: 'p1',
+    title: 'Книга',
+    status,
+    createdAt: 1,
+    updatedAt: 1,
+    ...extra,
+  });
+  const state = (): PeoplePackState => ({
+    ...empty(),
+    people: [person('p1', 'Хатижа')],
+    gifts: [gift('bought', { note: 'моя заметка' })],
+  });
+
+  it('находит изменение: статус подарка «Куплено» → «Подарено»', () => {
+    const changes = peoplePackChanges(state(), pack({ gifts: [gift('given')] }));
+    expect(changes).toEqual([
+      {
+        key: 'gifts:g1',
+        collection: 'gifts',
+        id: 'g1',
+        label: 'Подарок «Книга» · Хатижа',
+        fields: [{ field: 'status', label: 'Статус', from: 'Куплено', to: 'Подарено' }],
+      },
+    ]);
+  });
+
+  it('по умолчанию изменения не применяются', () => {
+    const res = mergePeoplePack(state(), pack({ gifts: [gift('given')] }))!;
+    expect(res.total).toBe(0);
+    expect(res.state.gifts[0].status).toBe('bought');
+  });
+
+  it('отмеченное применяется; поля, которых нет в файле, не стираются', () => {
+    const res = mergePeoplePack(state(), pack({ gifts: [gift('given')] }), new Set(['gifts:g1']))!;
+    expect(res.updated).toBe(1);
+    expect(res.total).toBe(1);
+    expect(res.state.gifts[0]).toMatchObject({
+      status: 'given',
+      note: 'моя заметка',
+      createdAt: 1,
+    });
+    expect(res.state.gifts[0].updatedAt).toBeGreaterThan(1);
+  });
+
+  it('only ticked changes; new people are still added; nothing is deleted', () => {
+    const cur = { ...state(), people: [person('p1', 'Хатижа'), person('p2', 'Марат')] };
+    const file = pack({
+      people: [person('p1', 'Хатижа Р.'), person('p2', 'Марат Т.'), person('p3', 'Новый')],
+    });
+    const changes = peoplePackChanges(cur, file);
+    expect(changes.map((c) => c.key)).toEqual(['people:p1', 'people:p2']);
+    const res = mergePeoplePack(cur, file, new Set(['people:p2']))!;
+    expect(res.state.people.map((p) => p.name)).toEqual(['Хатижа', 'Марат Т.', 'Новый']);
+    expect(res.state.gifts).toHaveLength(1);
+    expect(res.added.people).toBe(1);
+    expect(res.updated).toBe(1);
+  });
+
+  it('файл без отличий — изменений нет, как раньше', () => {
+    expect(peoplePackChanges(state(), pack({ gifts: [gift('bought')] }))).toEqual([]);
+    // Different updatedAt alone is not a change.
+    expect(
+      peoplePackChanges(state(), pack({ gifts: [gift('bought', { updatedAt: 99 })] })),
+    ).toEqual([]);
+  });
+
+  it('изменение, которое сломало бы запись (пустое имя), не применяется', () => {
+    const res = mergePeoplePack(
+      state(),
+      pack({ people: [person('p1', '')] }),
+      new Set(['people:p1']),
+    )!;
+    expect(res.state.people[0].name).toBe('Хатижа');
+    expect(res.updated).toBe(0);
   });
 });

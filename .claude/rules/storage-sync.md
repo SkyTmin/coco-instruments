@@ -39,3 +39,12 @@ website, could overwrite the server.
   рождения: Хатижа (17 февраля)»; server keeps `msg` and sends `🔔 ` + escaped text.
 - `buildAllReminders` = payments + people, soonest first, cap 300 (the server cap).
 - Bell on «Люди» opens the same settings page. Tests: `reminders.test.ts`, server «people reminders».
+
+## People import with changes (v2.175) — `src/lib/people-pack.ts`, `PeopleDashboardPage`
+
+- `peoplePackChanges(current, payload)` → existing ids whose fields in the file differ (only
+  fields the file has; `id/createdAt/updatedAt` ignored; status shown as «Куплено → Подарено»).
+- `mergePeoplePack(current, payload, accept)` applies only ticked keys (`collection:id`) on top
+  of the record (file fields over ours, nothing erased, `updatedAt = now`), skips a change that
+  would make the record invalid, then adds new ids as before. Default `accept` = none.
+- Sheet «Из файла»: «Добавлю: …», «Изменю» with checkboxes (off by default), «Отметить все».

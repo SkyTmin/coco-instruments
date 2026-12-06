@@ -19,7 +19,13 @@ import {
 import { normalizeNoteTitle } from '@/lib/notes-graph';
 import { relativeDay } from '@/lib/format';
 import { notifySuccess, notifyWarning, selectionChanged, tapLight } from '@/lib/haptics';
-import { isPeoplePack, mergePeoplePack, peoplePackSummary } from '@/lib/people-pack';
+import {
+  isPeoplePack,
+  mergePeoplePack,
+  peoplePackChanges,
+  peoplePackSummary,
+  type PackChange,
+} from '@/lib/people-pack';
 
 type PeopleFilter = 'all' | 'close' | 'family' | 'friend' | 'work' | 'favorite' | 'birthday';
 
@@ -52,7 +58,13 @@ export function PeopleDashboardPage() {
   const [filter, setFilter] = useState<PeopleFilter>('all');
   const mergePack = useFinanceStore((s) => s.mergePeoplePack);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [pack, setPack] = useState<{ payload: unknown; summary: string } | null>(null);
+  const [pack, setPack] = useState<{
+    payload: unknown;
+    summary: string;
+    changes: PackChange[];
+  } | null>(null);
+  // Changes to existing records the user ticked (off by default).
+  const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [packMsg, setPackMsg] = useState('');
 
   const readPack = async (file: File) => {
@@ -65,25 +77,25 @@ export function PeopleDashboardPage() {
         return;
       }
       const s = useFinanceStore.getState();
-      const preview = mergePeoplePack(
-        {
-          people: s.people,
-          preferences: s.preferences,
-          gifts: s.gifts,
-          conversations: s.conversations,
-          promises: s.promises,
-          meetIdeas: s.meetIdeas,
-          personRelations: s.personRelations,
-          personNoteLinks: s.personNoteLinks,
-          notes: s.notes,
-        },
-        payload,
-      );
-      if (!preview?.total) {
+      const current = {
+        people: s.people,
+        preferences: s.preferences,
+        gifts: s.gifts,
+        conversations: s.conversations,
+        promises: s.promises,
+        meetIdeas: s.meetIdeas,
+        personRelations: s.personRelations,
+        personNoteLinks: s.personNoteLinks,
+        notes: s.notes,
+      };
+      const preview = mergePeoplePack(current, payload);
+      const changes = peoplePackChanges(current, payload);
+      if (!preview?.total && !changes.length) {
         setPackMsg('Всё из этого файла уже есть — ничего нового.');
         return;
       }
-      setPack({ payload, summary: peoplePackSummary(preview.added) });
+      setAccepted(new Set());
+      setPack({ payload, summary: preview ? peoplePackSummary(preview.added) : '', changes });
     } catch {
       setPackMsg('Не удалось прочитать файл.');
       notifyWarning();
@@ -318,26 +330,92 @@ export function PeopleDashboardPage() {
       </div>
 
       {pack && (
-        <Sheet title="Добавить из файла?" onClose={() => setPack(null)}>
-          <p className="muted" style={{ marginTop: -4, marginBottom: 16 }}>
-            Добавится: {pack.summary}. Всё, что уже есть, останется как было — файл только добавляет
-            новое.
+        <Sheet title="Из файла" onClose={() => setPack(null)}>
+          {pack.summary ? (
+            <p style={{ marginTop: -4, marginBottom: 12 }}>
+              <b>Добавлю:</b> {pack.summary}.
+            </p>
+          ) : (
+            <p className="muted" style={{ marginTop: -4, marginBottom: 12 }}>
+              Нового в файле нет.
+            </p>
+          )}
+          {pack.changes.length > 0 && (
+            <div style={{ marginBottom: 14 }}>
+              <p style={{ margin: '0 0 6px' }}>
+                <b>Изменю</b> (отметь, что заменить):
+              </p>
+              <div className="stack" style={{ gap: 6 }}>
+                {pack.changes.map((c) => (
+                  <label
+                    key={c.key}
+                    className="card"
+                    style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: 12 }}
+                  >
+                    <input
+                      type="checkbox"
+                      style={{ width: 22, height: 22, flex: 'none', marginTop: 2 }}
+                      checked={accepted.has(c.key)}
+                      onChange={(e) => {
+                        const next = new Set(accepted);
+                        if (e.target.checked) next.add(c.key);
+                        else next.delete(c.key);
+                        setAccepted(next);
+                      }}
+                    />
+                    <span style={{ minWidth: 0 }}>
+                      <b style={{ display: 'block' }}>{c.label}</b>
+                      {c.fields.map((f) => (
+                        <small key={f.field} className="muted" style={{ display: 'block' }}>
+                          {f.label}: {f.from} → {f.to}
+                        </small>
+                      ))}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <button
+                className="btn btn--ghost btn--block"
+                style={{ marginTop: 8 }}
+                onClick={() =>
+                  setAccepted(
+                    accepted.size === pack.changes.length
+                      ? new Set()
+                      : new Set(pack.changes.map((c) => c.key)),
+                  )
+                }
+              >
+                {accepted.size === pack.changes.length ? 'Снять все' : 'Отметить все'}
+              </button>
+            </div>
+          )}
+          <p className="muted" style={{ marginBottom: 16, fontSize: 13 }}>
+            Ничего не удаляется. Неотмеченные изменения останутся как было у тебя.
           </p>
           <div className="stack">
             <button
               className="btn btn--primary btn--block"
+              disabled={!pack.summary && accepted.size === 0}
               onClick={() => {
-                const res = mergePack(pack.payload);
+                const res = mergePack(pack.payload, accepted);
                 setPack(null);
                 if (res?.total) {
-                  setPackMsg(`Добавлено: ${peoplePackSummary(res.added)} ✅`);
+                  const parts: string[] = [];
+                  const added = peoplePackSummary(res.added);
+                  if (added) parts.push(`добавлено: ${added}`);
+                  if (res.updated) parts.push(`изменено записей: ${res.updated}`);
+                  setPackMsg(`Готово — ${parts.join('; ')} ✅`);
                   notifySuccess();
                 } else {
-                  setPackMsg('Ничего нового не добавилось.');
+                  setPackMsg('Ничего не изменилось.');
                 }
               }}
             >
-              Добавить
+              {pack.summary && accepted.size
+                ? 'Добавить и изменить'
+                : accepted.size
+                  ? 'Изменить'
+                  : 'Добавить'}
             </button>
             <button className="btn btn--ghost btn--block" onClick={() => setPack(null)}>
               Отмена
