@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { mergePeoplePack, peoplePackSummary, type PeoplePackState } from './people-pack';
+import {
+  isFullBackup,
+  mergePeoplePack,
+  peoplePackSummary,
+  type PeoplePackState,
+} from './people-pack';
 import type { Person } from '@/types';
 
 const person = (id: string, name: string): Person => ({
@@ -93,5 +98,18 @@ describe('people-pack: добавить людей из файла', () => {
         noteLinks: 1,
       }),
     ).toBe('людей: 2, заметок: 1, связей: 3');
+  });
+});
+
+describe('v2.172.1: full restore never takes a people pack', () => {
+  it('a people pack is not a full backup, a real export is', () => {
+    expect(
+      isFullBackup({ app: 'coco', kind: 'people-pack', version: 1, data: { people: [] } }),
+    ).toBe(false);
+    expect(isFullBackup({ app: 'coco', version: 1, exportedAt: 1, data: { expenses: [] } })).toBe(
+      true,
+    );
+    expect(isFullBackup({ app: 'other', data: {} })).toBe(false);
+    expect(isFullBackup(null)).toBe(false);
   });
 });

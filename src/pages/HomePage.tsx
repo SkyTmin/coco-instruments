@@ -22,6 +22,7 @@ import { getBackupStatus, requestTelegramBackup } from '@/lib/backup';
 import { notifySuccess, notifyWarning, selectionChanged, tapLight } from '@/lib/haptics';
 import { setThemePref, useThemePref } from '@/lib/theme';
 import { versionLabel } from '@/version';
+import { isPeoplePack } from '@/lib/people-pack';
 
 const dateFmt = new Intl.DateTimeFormat('ru-RU', {
   weekday: 'long',
@@ -210,7 +211,12 @@ export function HomePage() {
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      if (importAll(data)) {
+      if (isPeoplePack(data)) {
+        setBackupMsg(
+          'Это файл с людьми, он не заменяет данные. Добавь его в «Люди» → «Добавить из файла».',
+        );
+        notifyWarning();
+      } else if (importAll(data)) {
         setBackupMsg('Данные импортированы ✅');
         notifySuccess();
       } else {

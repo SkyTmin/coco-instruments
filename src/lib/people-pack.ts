@@ -70,6 +70,21 @@ const hasId = (v: unknown): v is { id: string } =>
   !!v && typeof v === 'object' && typeof (v as { id?: unknown }).id === 'string';
 const str = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 
+/** A full Coco backup (exportAll). A people pack also says `app: 'coco'`, so
+ *  without the `kind` check a pack picked in the full-restore dialog would
+ *  replace ALL data with a handful of people. */
+export function isFullBackup(payload: unknown): boolean {
+  const p = payload as { app?: unknown; kind?: unknown; data?: unknown } | null;
+  return (
+    !!p &&
+    typeof p === 'object' &&
+    p.app === 'coco' &&
+    p.kind === undefined &&
+    !!p.data &&
+    typeof p.data === 'object'
+  );
+}
+
 export function isPeoplePack(payload: unknown): payload is PeoplePack {
   const p = payload as Partial<PeoplePack> | null;
   return (

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { mergePeoplePack, type PeoplePackMerge } from '@/lib/people-pack';
+import { isFullBackup, mergePeoplePack, type PeoplePackMerge } from '@/lib/people-pack';
 import type {
   Attachment,
   CalculatorBlob,
@@ -2873,8 +2873,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
 
   importAll: (payload) => {
     const bundle = payload as Partial<ExportBundle> | null;
-    const d = bundle?.data;
-    if (!d || typeof d !== 'object' || bundle?.app !== 'coco') return false;
+    if (!isFullBackup(bundle)) return false;
+    const d = bundle!.data!;
     const ppl = d.people ?? {};
     set({
       expenses: d.expenses ?? [],
