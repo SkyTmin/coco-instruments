@@ -143,6 +143,7 @@ const INSTRUMENTS = new Set([
   'src/components/OutfitCarousel.tsx',
   'src/components/Photo.tsx',
   'src/components/PhotoPicker.tsx',
+  'src/components/QuickPersonNote.tsx',
   'src/components/ShapeDiagram.tsx',
   'src/components/SyncIndicator.tsx',
   'src/components/clothing-cards.tsx',
