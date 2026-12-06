@@ -72,20 +72,51 @@ describe('overview graph — people', () => {
       updatedAt: 0,
     },
   ];
-  const noteLinks = [{ id: 'ln1', personId: 'p1', noteId: 'l1', createdAt: 0 }];
+  const noteLinks = [
+    { id: 'ln1', personId: 'p1', noteId: 'l1', createdAt: 0 },
+    { id: 'ln2', personId: 'p1', noteId: 'a1', createdAt: 0 },
+  ];
   const g = buildOverviewGraph(notes, lists, people, noteLinks);
 
-  it('collapses everyone into one "people" node linked to referencing notes', () => {
+  it('collapses everyone into one "people" node linked to referencing notebooks', () => {
     const peopleNode = g.nodes.find((n) => n.id === 'people:all');
     expect(peopleNode?.kind).toBe('people');
     expect(peopleNode?.count).toBe(1);
     expect(
       g.links.some(
-        (l) => l.source === 'l1' && l.target === 'people:all' && l.kind === 'person-note',
+        (l) => l.source === 'list:health' && l.target === 'people:all' && l.kind === 'person-note',
       ),
     ).toBe(true);
     // individual people are NOT separate nodes in the overview
     expect(g.nodes.some((n) => n.id === 'person:p1')).toBe(false);
+  });
+
+  it('v2.172: a loose note attached to someone lives INSIDE «Люди», not beside it', () => {
+    expect(g.nodes.some((n) => n.id === 'l1')).toBe(false);
+    expect(g.links.some((l) => l.source === 'l1' || l.target === 'l1')).toBe(false);
+    // …and searching for it finds the people circle
+    expect(g.nodes.find((n) => n.id === 'people:all')?.searchText).toContain('Идея');
+  });
+
+  it('v2.172: links between people-notes and other notes go to «Люди»', () => {
+    const more = [
+      note('p-n', 'Про Аню', '[[Свободная]] [[Нет такой]]'),
+      note('free', 'Свободная', '[[Про Аню]]'),
+    ];
+    const links2 = [{ id: 'x', personId: 'p1', noteId: 'p-n', createdAt: 0 }];
+    const g2 = buildOverviewGraph(more, [], people, links2);
+    expect(g2.nodes.map((n) => n.id).sort()).toEqual(['free', 'people:all']);
+    expect(g2.links.some((l) => l.source === 'people:all' && l.target === 'free')).toBe(true);
+    expect(g2.links.some((l) => l.source === 'free' && l.target === 'people:all')).toBe(true);
+    // a dangling [[link]] inside a people-note doesn't hang off «Люди»
+    expect(g2.nodes.some((n) => n.kind === 'missing')).toBe(false);
+  });
+
+  it('a person-linked note with no such person stays a normal loose note', () => {
+    const g3 = buildOverviewGraph(notes, lists, people, [
+      { id: 'z', personId: 'ghost', noteId: 'l1', createdAt: 0 },
+    ]);
+    expect(g3.nodes.some((n) => n.id === 'l1' && n.kind === 'note')).toBe(true);
   });
 
   it('omits the people node when there are no people', () => {
@@ -345,7 +376,7 @@ describe('notes graph', () => {
     expect(local.nodes.map((node) => node.label).sort()).toEqual(['A', 'B']);
   });
 
-  it('lays out nodes without overlaps and inside the stage', () => {
+  it('lays out nodes without overlaps around the stage centre', () => {
     const notes = [
       note('a', 'Хаб', '[[B]] [[C]] [[D]] #тег'),
       note('b', 'B', '[[C]] #тег'),
@@ -358,12 +389,11 @@ describe('notes graph', () => {
     const points = layoutNoteGraph(graph, 'a', size);
 
     expect(points.length).toBe(graph.nodes.length);
-    for (const point of points) {
-      expect(point.x).toBeGreaterThanOrEqual(point.r - 0.01);
-      expect(point.x).toBeLessThanOrEqual(size.width - point.r + 0.01);
-      expect(point.y).toBeGreaterThanOrEqual(point.r - 0.01);
-      expect(point.y).toBeLessThanOrEqual(size.height - point.r + 0.01);
-    }
+    // A small graph stays gathered around the middle (gravity), with no walls.
+    const cx = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+    const cy = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+    expect(Math.abs(cx - size.width / 2)).toBeLessThan(60);
+    expect(Math.abs(cy - size.height / 2)).toBeLessThan(60);
     for (let i = 0; i < points.length; i++) {
       for (let j = i + 1; j < points.length; j++) {
         const a = points[i];
@@ -373,6 +403,26 @@ describe('notes graph', () => {
         expect(distance).toBeGreaterThanOrEqual(a.r + b.r - 0.5);
       }
     }
+  });
+
+  it('v2.172: a big graph is not squashed into an invisible box (no walls)', () => {
+    const leaves = Array.from({ length: 70 }, (_, i) => note(`n${i}`, `N${i}`, ''));
+    const hub = note('hub', 'Хаб', leaves.map((leaf) => `[[${leaf.title}]]`).join(' '));
+    const size = { width: 600, height: 600 };
+    const points = layoutNoteGraph(buildNoteGraph([hub, ...leaves]), 'hub', size);
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    const w = Math.max(...xs) - Math.min(...xs);
+    const h = Math.max(...ys) - Math.min(...ys);
+    // It grows past the old 600×600 walls instead of piling up along them…
+    expect(Math.min(...xs) < 0 || Math.max(...xs) > size.width).toBe(true);
+    // …and stays round (a star around its hub), not a square.
+    expect(w / h).toBeGreaterThan(0.8);
+    expect(w / h).toBeLessThan(1.25);
+    const onWall = points.filter(
+      (p) => Math.abs(p.x - p.r) < 1 || Math.abs(p.x - (size.width - p.r)) < 1,
+    );
+    expect(onWall.length).toBeLessThan(3);
   });
 
   it('adds people, gifts, promises and linked notes to the graph', () => {

@@ -339,8 +339,15 @@ export function buildOverviewGraph(
   noteLinks: PersonNoteLink[] = [],
 ): NoteGraph {
   const listById = new Map(lists.map((l) => [l.id, l]));
+  // A loose note (not in a notebook) that is attached to someone belongs to the
+  // people circle: it lives INSIDE the «Люди» node, not next to it.
+  const personIds = new Set(people.map((person) => person.id));
+  const peopleNoteIds = new Set(
+    noteLinks.filter((link) => personIds.has(link.personId)).map((link) => link.noteId),
+  );
+  const inList = (note: Note) => !!note.listId && listById.has(note.listId);
   const repId = (note: Note) =>
-    note.listId && listById.has(note.listId) ? `list:${note.listId}` : note.id;
+    inList(note) ? `list:${note.listId}` : peopleNoteIds.has(note.id) ? PEOPLE_NODE_ID : note.id;
 
   const nodes = new Map<string, NoteGraphNode>();
   const links = new Map<string, NoteGraphLink>();
@@ -377,7 +384,7 @@ export function buildOverviewGraph(
     });
   }
   for (const note of notes) {
-    if (note.listId && listById.has(note.listId)) continue;
+    if (repId(note) !== note.id) continue;
     nodes.set(note.id, {
       id: note.id,
       kind: 'note',
@@ -404,6 +411,9 @@ export function buildOverviewGraph(
         addLink(src, repId(target), 'wiki');
         continue;
       }
+      // A people-note's dangling [[link]] is an inside detail of the people
+      // view (it drops those too) — don't hang a placeholder off «Люди».
+      if (src === PEOPLE_NODE_ID) continue;
       const missingId = `missing:${normalizeNoteTitle(title)}`;
       if (!nodes.has(missingId))
         nodes.set(missingId, {
@@ -425,6 +435,11 @@ export function buildOverviewGraph(
       kind: 'people',
       label: '👥 Люди',
       count: people.length,
+      // Searching a person or one of their notes finds the collapsed circle.
+      searchText: [
+        ...people.map((person) => person.name),
+        ...notes.filter((note) => repId(note) === PEOPLE_NODE_ID).map((note) => note.title),
+      ].join(' '),
       degree: 0,
       incoming: 0,
       outgoing: 0,
@@ -759,7 +774,6 @@ const CENTER_PULL = 0.011; // gentle gravity toward the middle
 const FRICTION = 0.82; // velocity decay per tick
 const VELOCITY_MAX = 48;
 const COLLIDE_PAD = 16; // breathing room enforced between every pair
-const BOUNDS_PAD = 6;
 
 function linkDistance(kind: NoteGraphLinkKind): number {
   if (kind === 'tag') return 92;
@@ -899,11 +913,10 @@ export function simulationStep(
     }
   }
 
-  // Keep everything inside the stage.
-  for (const node of nodes) {
-    node.x = clamp(node.x, node.r + BOUNDS_PAD, size.width - node.r - BOUNDS_PAD);
-    node.y = clamp(node.y, node.r + BOUNDS_PAD, size.height - node.r - BOUNDS_PAD);
-  }
+  // No walls (Obsidian-style): the stage is only the centre of gravity. A hard
+  // clamp to the box squashed big graphs into an invisible square — links
+  // stopped at its edges and clusters piled up along them. Nodes now settle
+  // wherever charge, links and gravity balance; the view pans to explore.
 }
 
 export function layoutNoteGraph(
