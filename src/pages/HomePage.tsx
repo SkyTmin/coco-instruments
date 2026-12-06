@@ -23,6 +23,7 @@ import { notifySuccess, notifyWarning, selectionChanged, tapLight } from '@/lib/
 import { setThemePref, useThemePref } from '@/lib/theme';
 import { versionLabel } from '@/version';
 import { isPeoplePack } from '@/lib/people-pack';
+import { QuickPersonNote } from '@/components/QuickPersonNote';
 
 const dateFmt = new Intl.DateTimeFormat('ru-RU', {
   weekday: 'long',
@@ -146,6 +147,7 @@ export function HomePage() {
 
   // ---- data & backups (hidden behind ⚙) ------------------------------------
   const [dataSheet, setDataSheet] = useState(false);
+  const [quickPerson, setQuickPerson] = useState(false);
   const themePref = useThemePref();
   const [isOwner, setIsOwner] = useState(false);
   useEffect(() => {
@@ -289,6 +291,15 @@ export function HomePage() {
 
         {/* Быстрые действия */}
         <div className="home-quick">
+          <button
+            className="home-quick__chip"
+            onClick={() => {
+              tapLight();
+              setQuickPerson(true);
+            }}
+          >
+            👤 О человеке
+          </button>
           <button className="home-quick__chip" onClick={() => go('/notes/new')}>
             ✍️ Заметка
           </button>
@@ -483,6 +494,7 @@ export function HomePage() {
           onConfirm={() => void runImport()}
         />
       )}
+      {quickPerson && <QuickPersonNote onClose={() => setQuickPerson(false)} />}
     </Screen>
   );
 }

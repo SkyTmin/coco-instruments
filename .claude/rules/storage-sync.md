@@ -57,3 +57,10 @@ website, could overwrite the server.
 - Shown in «Скоро» (`kind: 'date'`, «День знакомства · 6 лет»), in the card («Главное»), and in
   people reminders with the birthday leads: «Через 3 дня: День знакомства · 6 лет — Хатижа (17
   февраля)». Edited in the person form («Важные даты», «+ Добавить дату», «каждый год»).
+
+## Quick person note (v2.177) — `components/QuickPersonNote.tsx`, `lib/people-quick.ts`, HomePage
+
+- First home quick chip «👤 О человеке» (full row; the other four stay in one row). Sheet: pick a
+  person (`quickPeopleOrder`: favourites, then recent `updatedAt`, search ignores case/«ё»), one
+  line, type: Мелочь → Preference `other`; Предпочтение → Preference with a kind chip (default
+  `other`); Разговор → Conversation today, importance normal. Enter saves.

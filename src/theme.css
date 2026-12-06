@@ -477,6 +477,7 @@ select {
 /* Быстрые действия */
 .home-quick {
   display: flex;
+  flex-wrap: wrap;
   gap: 9px;
 }
 /* Build/version stamp — bottom corner of the home screen. */
@@ -504,6 +505,52 @@ select {
 }
 .home-quick__chip:active {
   transform: scale(0.95);
+}
+/* Первая кнопка «О человеке» — во всю ширину: самая частая, под большой палец. */
+.home-quick__chip:first-child {
+  flex-basis: 100%;
+}
+.home-quick__chip:not(:first-child) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Быстрая запись о человеке (v2.177): строки выбора — крупные, под палец. */
+.quick-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.quick-person:active {
+  transform: scale(0.98);
+}
+.quick-person__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface-3, var(--surface-2));
+  font-size: 14px;
+  font-weight: 800;
+}
+.quick-person__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Пары компактных плиток разделов */
