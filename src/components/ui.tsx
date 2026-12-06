@@ -26,9 +26,11 @@ export const LEAD_OPTIONS: { v: number; label: string }[] = [
 export function LeadPicker({
   value,
   onChange,
+  options = LEAD_OPTIONS,
 }: {
   value: number[];
   onChange: (v: number[]) => void;
+  options?: { v: number; label: string }[];
 }) {
   const toggle = (v: number) => {
     selectionChanged();
@@ -38,7 +40,7 @@ export function LeadPicker({
   };
   return (
     <div className="chips">
-      {LEAD_OPTIONS.map((o) => (
+      {options.map((o) => (
         <button
           key={o.v}
           type="button"

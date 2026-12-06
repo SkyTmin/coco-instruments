@@ -388,6 +388,8 @@ function AppShell({ platform, isDark, webMode, rawInitData }: AppShellProps) {
   const hydrated = useFinanceStore((s) => s.hydrated);
   const expenses = useFinanceStore((s) => s.expenses);
   const recurring = useFinanceStore((s) => s.recurring);
+  const people = useFinanceStore((s) => s.people);
+  const promises = useFinanceStore((s) => s.promises);
   const reminderPrefs = useFinanceStore((s) => s.reminderPrefs);
 
   useEffect(() => {
@@ -432,10 +434,10 @@ function AppShell({ platform, isDark, webMode, rawInitData }: AppShellProps) {
   useEffect(() => {
     if (!hydrated) return;
     const t = setTimeout(() => {
-      void syncReminders(rawInitData, reminderPrefs, expenses, recurring);
+      void syncReminders(rawInitData, reminderPrefs, expenses, recurring, { people, promises });
     }, 1200);
     return () => clearTimeout(t);
-  }, [hydrated, rawInitData, reminderPrefs, expenses, recurring]);
+  }, [hydrated, rawInitData, reminderPrefs, expenses, recurring, people, promises]);
 
   return (
     <AppRoot appearance={isDark ? 'dark' : 'light'} platform={platform}>

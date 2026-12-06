@@ -29,3 +29,13 @@ website, could overwrite the server.
 - Tests: `tests/server.test.js` «revs: …», `src/lib/storage.test.ts` (fake server).
 - Known limit: base is in memory only — after a restart a conflict merges without a base (union:
   a record deleted on one device can come back).
+
+## People reminders (v2.174) — `src/lib/reminders.ts` `buildPeopleReminders`, `NotificationSettingsPage`
+
+- `ReminderPrefs.people?: {enabled, leads}` (in `finance.reminders`); missing → on, leads 7/1/0
+  (`peopleReminderPrefs`). Same hour:minute as payments. Independent of the payments switch.
+- Birthdays: this and next occurrence × leads, within 120 days; promises (open): on
+  `reminderDate`, else on `dueDate`. Text built on the device (`msg`), e.g. «Через 3 дня день
+  рождения: Хатижа (17 февраля)»; server keeps `msg` and sends `🔔 ` + escaped text.
+- `buildAllReminders` = payments + people, soonest first, cap 300 (the server cap).
+- Bell on «Люди» opens the same settings page. Tests: `reminders.test.ts`, server «people reminders».

@@ -336,6 +336,30 @@ describe('reminders', () => {
     expect(res.body.ok).toBe(true);
   });
 
+  it('people reminders: ready text is sent as is (HTML-escaped)', async () => {
+    const uid = 4242;
+    const res = await request(app)
+      .post('/api/reminders/sync')
+      .send({
+        initData: initDataFor(uid),
+        reminders: [
+          {
+            key: 'bday:x:2026-02-17:l3',
+            name: 'Хатижа',
+            amount: 0,
+            dueDate: '2026-02-17',
+            fireAt: Date.now() - 1000,
+            msg: 'Через 3 дня день рождения: Хатижа <3 (17 февраля)',
+          },
+        ],
+      });
+    expect(res.status).toBe(200);
+    const secret = createHash('sha256').update(`relay:${BOT_TOKEN}`).digest('hex').slice(0, 48);
+    const drain = await request(app).post('/api/reminders/drain').set('X-Relay-Secret', secret);
+    const mine = drain.body.items.find((i) => i.key === 'bday:x:2026-02-17:l3');
+    expect(mine.text).toBe('🔔 Через 3 дня день рождения: Хатижа &lt;3 (17 февраля)');
+  });
+
   it('rejects drain without the relay secret', async () => {
     const res = await request(app).post('/api/reminders/drain').send({});
     expect(res.status).toBe(401);

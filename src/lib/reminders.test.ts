@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Obligation, RecurringPayment, ReminderPrefs } from '@/types';
-import { buildReminders } from './reminders';
+import type { Obligation, Person, PersonPromise, RecurringPayment, ReminderPrefs } from '@/types';
+import { buildAllReminders, buildPeopleReminders, buildReminders } from './reminders';
 import { todayISO } from './date';
 
 const prefs: ReminderPrefs = { enabled: true, leads: [0], hour: 9, minute: 0 };
@@ -65,5 +65,99 @@ describe('buildReminders', () => {
       updatedAt: 0,
     };
     expect(buildReminders([o], [], prefs).length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('buildPeopleReminders (v2.174)', () => {
+  const now = new Date(2026, 1, 10, 8, 0); // 10 февраля 2026, 08:00
+  const person = (p: Partial<Person> = {}): Person => ({
+    id: 'p1',
+    name: 'Хатижа',
+    category: 'friend',
+    closeness: 4,
+    birthday: '1990-02-17',
+    tags: [],
+    favorite: false,
+    createdAt: 0,
+    updatedAt: 0,
+    ...p,
+  });
+  const promise = (p: Partial<PersonPromise> = {}): PersonPromise => ({
+    id: 'pr1',
+    personId: 'p1',
+    title: 'Вернуть книгу',
+    status: 'open',
+    createdAt: 0,
+    updatedAt: 0,
+    ...p,
+  });
+
+  it('old prefs without `people` → birthdays on by default: 7, 1, 0 days before', () => {
+    const out = buildPeopleReminders({ people: [person()], promises: [] }, prefs, now);
+    const thisYear = out.filter((r) => r.dueDate === '2026-02-17');
+    expect(thisYear.map((r) => r.msg)).toEqual([
+      'Через 7 дней день рождения: Хатижа (17 февраля)',
+      'Завтра день рождения: Хатижа (17 февраля)',
+      'Сегодня день рождения: Хатижа (17 февраля)',
+    ]);
+    // Same time as payment reminders.
+    expect(new Date(thisYear[2].fireAt).getHours()).toBe(9);
+    expect(new Date(thisYear[0].fireAt).getDate()).toBe(10);
+  });
+
+  it('text for 3 days, own leads, and the off switch', () => {
+    const p3 = { ...prefs, people: { enabled: true, leads: [3] } };
+    const out = buildPeopleReminders({ people: [person()], promises: [] }, p3, now);
+    expect(out[0].msg).toBe('Через 3 дня день рождения: Хатижа (17 февраля)');
+    const off = { ...prefs, people: { enabled: false, leads: [3] } };
+    expect(buildPeopleReminders({ people: [person()], promises: [] }, off, now)).toEqual([]);
+  });
+
+  it('a lead that falls before today is skipped; next year is beyond the horizon', () => {
+    const out = buildPeopleReminders(
+      { people: [person({ birthday: '1990-02-12' })], promises: [] },
+      prefs,
+      now,
+    );
+    expect(out.map((r) => r.key)).toEqual(['bday:p1:2026-02-12:l1', 'bday:p1:2026-02-12:l0']);
+  });
+
+  it('a birthday early in January is reminded across New Year', () => {
+    const dec = new Date(2026, 11, 28, 8, 0);
+    const out = buildPeopleReminders(
+      { people: [person({ birthday: '1990-01-02' })], promises: [] },
+      prefs,
+      dec,
+    );
+    expect(out.map((r) => r.key)).toEqual(['bday:p1:2027-01-02:l1', 'bday:p1:2027-01-02:l0']);
+  });
+
+  it('promise: on reminderDate; without it — on dueDate; closed ones never', () => {
+    const out = buildPeopleReminders(
+      {
+        people: [person({ birthday: undefined })],
+        promises: [
+          promise({ reminderDate: '2026-02-14', dueDate: '2026-02-20' }),
+          promise({ id: 'pr2', title: 'Позвонить', dueDate: '2026-02-11' }),
+          promise({ id: 'pr3', dueDate: '2026-02-11', status: 'done' }),
+          promise({ id: 'pr4', reminderDate: '2026-02-01' }),
+        ],
+      },
+      prefs,
+      now,
+    );
+    expect(out.map((r) => [r.key, r.msg])).toEqual([
+      ['prom:pr1:r:2026-02-14', 'Обещание для Хатижа: Вернуть книгу, срок 20 февраля'],
+      ['prom:pr2:d:2026-02-11', 'Сегодня срок обещания для Хатижа: Позвонить'],
+    ]);
+  });
+
+  it('payments and people together, soonest first, capped at 300', () => {
+    const many = Array.from({ length: 400 }, (_, i) =>
+      person({ id: `p${i}`, birthday: '1990-03-01' }),
+    );
+    const out = buildAllReminders([], [], { people: many, promises: [] }, prefs);
+    expect(out.length).toBe(300);
+    expect(out.every((r, i) => i === 0 || out[i - 1].fireAt <= r.fireAt)).toBe(true);
   });
 });

@@ -198,6 +198,14 @@ export interface ReminderPrefs {
   leads: number[];
   hour: number; // 0..23, local time
   minute: number; // 0..59
+  /** People reminders (v2.174): birthdays, promises. Missing → defaults. */
+  people?: PeopleReminderPrefs;
+}
+
+export interface PeopleReminderPrefs {
+  enabled: boolean;
+  /** Days before a birthday to remind on; 0 = on the day. */
+  leads: number[];
 }
 
 export interface FinanceRemindersBlob {

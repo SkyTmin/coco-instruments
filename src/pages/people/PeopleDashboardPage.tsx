@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatedNumber, EmptyState, Screen, Sheet, Skeleton, StatTile } from '@/components/ui';
-import { IconHeart, IconPlus } from '@/components/icons';
+import { IconBell, IconHeart, IconPlus } from '@/components/icons';
 import { useFinanceStore } from '@/store';
 import { attachmentHref } from '@/lib/images';
 import {
@@ -138,13 +138,22 @@ export function PeopleDashboardPage() {
       title="Люди"
       subtitle="Близкие, даты и важное"
       action={
-        <button
-          className="icon-round people-add-round"
-          onClick={() => go('/people/new')}
-          aria-label="Новый человек"
-        >
-          <IconPlus size={21} />
-        </button>
+        <div className="row" style={{ gap: 8 }}>
+          <button
+            className="icon-round"
+            onClick={() => go('/finance/settings')}
+            aria-label="Напоминания"
+          >
+            <IconBell size={20} />
+          </button>
+          <button
+            className="icon-round people-add-round"
+            onClick={() => go('/people/new')}
+            aria-label="Новый человек"
+          >
+            <IconPlus size={21} />
+          </button>
+        </div>
       }
     >
       <div className="stack people-page stagger">

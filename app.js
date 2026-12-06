@@ -719,6 +719,8 @@ app.post('/api/reminders/sync', (req, res) => {
           amount: Number(p.amount) || 0,
           dueDate: String(p.dueDate || ''),
           fireAt: Number(p.fireAt) || 0,
+          // Ready plain text from the app (people reminders); escaped on send.
+          ...(p.msg ? { msg: String(p.msg).slice(0, 300) } : {}),
         }))
       : [],
     testItems: prev.testItems || [], // preserved across syncs (used by the test button)
@@ -908,6 +910,7 @@ const whenLabel = (dueDate) => {
   return ` через ${days} дн.`;
 };
 const buildText = (p) => {
+  if (p.msg) return `🔔 ${escapeHtml(p.msg)}`;
   const amount = new Intl.NumberFormat('ru-RU').format(Math.round(p.amount));
   const datePart = p.dueDate ? ` (${formatRuDate(p.dueDate)})` : '';
   return `🔔 Платёж${whenLabel(p.dueDate)}: <b>${escapeHtml(p.name)}</b> — ${amount} ₽${datePart}`;
