@@ -1012,6 +1012,27 @@ function userStoreDir(userId) {
   return path.join(STORE_DIR, safe);
 }
 
+// Each key has a revision (rev) in a sidecar file `<key>.rev`, so a client can
+// write conditionally (`baseRev`) and never silently overwrite a newer value
+// from another device or from a stale offline cache. A value file without a
+// sidecar (written before revs existed) is rev 0. The value file format is
+// unchanged, so backups, restore and older code still read it as before.
+function readRev(dir, name) {
+  try {
+    const n = parseInt(fs.readFileSync(path.join(dir, name + '.rev'), 'utf8'), 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+function readValue(dir, name) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dir, name + '.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 app.post('/api/store/get', (req, res) => {
   const { keys } = req.body ?? {};
   const user = authUser(req, res);
@@ -1021,22 +1042,19 @@ app.post('/api/store/get', (req, res) => {
   }
   const dir = userStoreDir(user.id);
   const values = {};
+  const revs = {};
   if (Array.isArray(keys)) {
     for (const key of keys.slice(0, 64)) {
-      try {
-        values[key] = JSON.parse(
-          fs.readFileSync(path.join(dir, storeKeyName(key) + '.json'), 'utf8'),
-        );
-      } catch {
-        values[key] = null;
-      }
+      const name = storeKeyName(key);
+      values[key] = readValue(dir, name);
+      revs[key] = readRev(dir, name);
     }
   }
-  res.json({ ok: true, values });
+  res.json({ ok: true, values, revs });
 });
 
 app.post('/api/store/set', (req, res) => {
-  const { key, value } = req.body ?? {};
+  const { key, value, baseRev } = req.body ?? {};
   const user = authUser(req, res);
   if (!user) return;
   if (!rateLimit(`store:${user.id}`, 120, 60_000)) {
@@ -1046,13 +1064,25 @@ app.post('/api/store/set', (req, res) => {
   const str = JSON.stringify(value ?? null);
   if (str.length > MAX_STORE_BYTES) return res.status(413).json({ error: 'too_large' });
   const dir = userStoreDir(user.id);
+  const name = storeKeyName(key);
+  const cur = readRev(dir, name);
+  // Conditional write: the client says which rev its value was based on. If
+  // someone wrote since, refuse and hand back the current value to merge.
+  // A request without baseRev (an old cached bundle) keeps the old behaviour.
+  if (baseRev !== undefined && baseRev !== null && Number(baseRev) !== cur) {
+    return res.status(409).json({ error: 'conflict', rev: cur, value: readValue(dir, name) });
+  }
+  const rev = cur + 1;
   try {
     fs.mkdirSync(dir, { recursive: true });
-    writeFileAtomic(path.join(dir, storeKeyName(key) + '.json'), str);
+    // Rev first: a crash in between leaves a higher rev over the old value,
+    // which only costs one extra merge — never a silent overwrite.
+    writeFileAtomic(path.join(dir, name + '.rev'), String(rev));
+    writeFileAtomic(path.join(dir, name + '.json'), str);
   } catch {
     return res.status(500).json({ error: 'write_failed' });
   }
-  res.json({ ok: true });
+  res.json({ ok: true, rev });
 });
 
 app.post('/api/store/remove', (req, res) => {
@@ -1062,12 +1092,22 @@ app.post('/api/store/remove', (req, res) => {
   if (!rateLimit(`store:${user.id}`, 120, 60_000)) {
     return res.status(429).json({ error: 'rate_limited' });
   }
+  const dir = userStoreDir(user.id);
+  const name = storeKeyName(key);
+  // Removal is a change too: bump the rev so a stale writer gets a conflict.
+  const rev = readRev(dir, name) + 1;
   try {
-    fs.unlinkSync(path.join(userStoreDir(user.id), storeKeyName(key) + '.json'));
+    fs.unlinkSync(path.join(dir, name + '.json'));
   } catch {
     /* already gone */
   }
-  res.json({ ok: true });
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    writeFileAtomic(path.join(dir, name + '.rev'), String(rev));
+  } catch {
+    /* rev is best-effort here */
+  }
+  res.json({ ok: true, rev });
 });
 
 // Localhost backup trigger (called by the systemd daily timer). Protected by a

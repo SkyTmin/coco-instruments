@@ -1,0 +1,31 @@
+---
+paths:
+  - "src/lib/storage.ts"
+  - "src/lib/sync-merge.ts"
+  - "app.js"
+---
+
+## Per-key revisions (v2.173) — `app.js` `/api/store/*`, `src/lib/storage.ts`, `src/lib/sync-merge.ts`
+
+Owner asked to stop «last writer wins»: an offline start with an old/empty cache, or Mini App +
+website, could overwrite the server.
+
+- **Server**: rev in a sidecar `<key>.rev` next to `<key>.json` (value file format unchanged —
+  backups, restore, rollback read it as before). No sidecar = rev 0. `get` returns `revs`; `set`
+  takes `baseRev`, mismatch → 409 `{rev, value}`; no `baseRev` (old cached bundle) = old
+  behaviour. `remove` bumps the rev. Rev is written before the value.
+- **Client** (`ServerStorage`): `localStorage.__coco_sync` = `{revs, dirty}`; in memory
+  `baseValues` (last server value, for 3-way merge) and `staleKeys` (value came from the offline
+  cache). Writes carry `baseRev`. A stale key or one with an unknown rev is compared with the
+  server first (`reconcile`) — never sent blind. 409 → `applyConflict` → `resolveConflict`:
+  personal keys (`finance|notes|people|wardrobe|camera|calculator.*`) merge record arrays by id
+  (one-side change wins; both — newer `updatedAt`, tie → local; deletions stick unless the other
+  side edited; no base → union); opaque keys (games, settings) whole: stale copy → server wins,
+  fresh edit → local wins. Then toast «Данные обновились на другом устройстве» and
+  `onRemoteChange` → store flushes its debounced writes and re-runs `hydrate()` (`get` returns the
+  queued merged value first).
+- sendBeacon carries `baseRev` and only for compared keys; `dirty` survives the close, so a
+  refused beacon is merged on the next launch.
+- Tests: `tests/server.test.js` «revs: …», `src/lib/storage.test.ts` (fake server).
+- Known limit: base is in memory only — after a restart a conflict merges without a base (union:
+  a record deleted on one device can come back).

@@ -154,6 +154,77 @@ describe('store', () => {
     expect(after.body.values['test-key']).toBeNull();
   });
 
+  it('revs: get returns rev, set with baseRev bumps it, stale baseRev → 409 with current value', async () => {
+    const initData = initDataFor();
+    const first = await request(app)
+      .post('/api/store/set')
+      .send({ initData, key: 'rev-key', value: { a: 1 }, baseRev: 0 });
+    expect(first.status).toBe(200);
+    expect(first.body.rev).toBe(1);
+
+    const get = await request(app)
+      .post('/api/store/get')
+      .send({ initData, keys: ['rev-key', 'nothing'] });
+    expect(get.body.revs['rev-key']).toBe(1);
+    expect(get.body.revs.nothing).toBe(0);
+
+    const second = await request(app)
+      .post('/api/store/set')
+      .send({ initData, key: 'rev-key', value: { a: 2 }, baseRev: 1 });
+    expect(second.body.rev).toBe(2);
+
+    // Another device still thinks rev is 1 — must not overwrite.
+    const stale = await request(app)
+      .post('/api/store/set')
+      .send({ initData, key: 'rev-key', value: { a: 'stale' }, baseRev: 1 });
+    expect(stale.status).toBe(409);
+    expect(stale.body.rev).toBe(2);
+    expect(stale.body.value).toEqual({ a: 2 });
+
+    const after = await request(app)
+      .post('/api/store/get')
+      .send({ initData, keys: ['rev-key'] });
+    expect(after.body.values['rev-key']).toEqual({ a: 2 });
+  });
+
+  it('revs: an old file without a .rev sidecar is rev 0; set without baseRev still works', async () => {
+    const initData = initDataFor();
+    const dir = path.join(process.env.STORE_DIR, String(USER_ID));
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'legacy.json'), JSON.stringify({ old: true }));
+
+    const get = await request(app)
+      .post('/api/store/get')
+      .send({ initData, keys: ['legacy'] });
+    expect(get.body.values.legacy).toEqual({ old: true });
+    expect(get.body.revs.legacy).toBe(0);
+
+    const wrong = await request(app)
+      .post('/api/store/set')
+      .send({ initData, key: 'legacy', value: { x: 1 }, baseRev: 3 });
+    expect(wrong.status).toBe(409);
+    expect(wrong.body.value).toEqual({ old: true });
+
+    // Old cached bundles send no baseRev — they keep working.
+    const plain = await request(app)
+      .post('/api/store/set')
+      .send({ initData, key: 'legacy', value: { x: 2 } });
+    expect(plain.status).toBe(200);
+    expect(plain.body.rev).toBe(1);
+  });
+
+  it('revs: remove bumps the rev so a stale writer conflicts', async () => {
+    const initData = initDataFor();
+    await request(app).post('/api/store/set').send({ initData, key: 'rm-key', value: 1, baseRev: 0 });
+    const rm = await request(app).post('/api/store/remove').send({ initData, key: 'rm-key' });
+    expect(rm.body.rev).toBe(2);
+    const stale = await request(app)
+      .post('/api/store/set')
+      .send({ initData, key: 'rm-key', value: 5, baseRev: 1 });
+    expect(stale.status).toBe(409);
+    expect(stale.body.value).toBeNull();
+  });
+
   it('rejects values over MAX_STORE_BYTES', async () => {
     const res = await request(app)
       .post('/api/store/set')

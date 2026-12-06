@@ -78,7 +78,7 @@ export const DEFAULT_CALCULATOR_PREFS: CalculatorPrefs = {
   onboardingDone: false,
   scientific: false,
 };
-import { getStorage, STORAGE_KEYS } from '@/lib/storage';
+import { getStorage, onRemoteChange, STORAGE_KEYS } from '@/lib/storage';
 import { deleteAttachmentFile } from '@/lib/images';
 import type { SkinId } from '@/lib/skins';
 import {
@@ -5585,3 +5585,14 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     persistReminderPrefs(reminderPrefs);
   },
 }));
+
+// Another device (or a newer server copy) won a write conflict: the storage
+// layer merged it and queued the result. Push our own debounced writes into
+// the queue first (so nothing local is lost), then re-read everything.
+if (typeof window !== 'undefined') {
+  onRemoteChange(() => {
+    flushers.forEach((f) => f());
+    if (useFinanceStore.getState().hydrated) void useFinanceStore.getState().hydrate();
+  });
+}
+

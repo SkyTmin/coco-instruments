@@ -107,6 +107,7 @@ Release history (full former texts of the rules) lives in `.claude/archive/*.md`
 | Translations (`t()`, 7 languages, guard test) + game settings; signature words | `i18n.md`, `i18n-glossary.md` |
 | Sound and music | `audio.md` |
 | Network, deploy, backups — full version | `deploy-network.md` |
+| App data sync: per-key revs, conflicts, merge | `storage-sync.md` |
 
 ## Context economy (for me and agents)
 

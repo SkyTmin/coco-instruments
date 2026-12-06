@@ -2,6 +2,7 @@ import { cloudStorage } from '@tma.js/sdk-react';
 
 import { reportSyncStatus } from '@/lib/sync-status';
 import { showToast } from '@/components/Toast';
+import { deepEqual, resolveConflict } from '@/lib/sync-merge';
 
 // ---------------------------------------------------------------------------
 // Persistence abstraction.
@@ -53,7 +54,7 @@ function sanitize(key: string): string {
 
 const CHUNK_SIZE = 4000; // stay safely under Telegram's per-value limit
 
-class LocalStorageImpl implements Storage {
+export class LocalStorageImpl implements Storage {
   async get<T>(key: string): Promise<T | null> {
     try {
       const raw = window.localStorage.getItem(sanitize(key));
@@ -175,6 +176,15 @@ function withAuth(body: Record<string, unknown>): Record<string, unknown> {
   return auth?.kind === 'telegram' ? { initData: auth.initData, ...body } : { ...body };
 }
 
+class StoreHttpError extends Error {
+  constructor(
+    public status: number,
+    public body: unknown,
+  ) {
+    super(`store-${status}`);
+  }
+}
+
 async function serverCall<T>(path: string, body: Record<string, unknown>): Promise<T> {
   const res = await fetch(path, {
     method: 'POST',
@@ -182,8 +192,144 @@ async function serverCall<T>(path: string, body: Record<string, unknown>): Promi
     credentials: 'include',
     body: JSON.stringify(withAuth(body)),
   });
-  if (!res.ok) throw new Error(`store-${res.status}`);
+  if (!res.ok) {
+    let data: unknown = null;
+    try {
+      data = await res.json();
+    } catch {
+      /* no body */
+    }
+    throw new StoreHttpError(res.status, data);
+  }
   return (await res.json()) as T;
+}
+
+// ---------------------------------------------------------------------------
+// Revisions (v2.173). The server keeps a rev per key; every write says which
+// rev it was based on (`baseRev`) and is refused with 409 + the current value
+// if someone wrote since. Then we merge (`sync-merge.ts`), keep the merge
+// queued on top of the new rev, and tell the app to re-read its data.
+//
+// Persisted in localStorage (`__coco_sync`):
+//   revs  — the server rev this device's cached copy is based on;
+//   dirty — keys whose cached copy holds a local edit the server hasn't
+//           confirmed yet (e.g. a sendBeacon on close whose fate is unknown).
+// In memory:
+//   base  — the last value seen on the server (for a 3-way merge);
+//   stale — keys whose value came from the offline cache: they are NOT sent
+//           until we have compared with the server.
+// ---------------------------------------------------------------------------
+const SYNC_META = '__coco_sync';
+interface SyncMeta {
+  revs: Record<string, number>;
+  dirty: Record<string, 1>;
+}
+let meta: SyncMeta | null = null;
+
+function syncMeta(): SyncMeta {
+  if (meta) return meta;
+  meta = { revs: {}, dirty: {} };
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SYNC_META) : null;
+    if (raw) {
+      const m = JSON.parse(raw) as Partial<SyncMeta>;
+      if (m && typeof m === 'object') {
+        meta = { revs: { ...(m.revs ?? {}) }, dirty: { ...(m.dirty ?? {}) } };
+      }
+    }
+  } catch {
+    /* start clean */
+  }
+  return meta;
+}
+
+function saveMeta(): void {
+  try {
+    localStorage.setItem(SYNC_META, JSON.stringify(syncMeta()));
+  } catch {
+    /* quota — revs are an optimisation, the server still guards writes */
+  }
+}
+
+function setRev(key: string, rev: number): void {
+  syncMeta().revs[key] = rev;
+  saveMeta();
+}
+
+function setDirty(key: string, on: boolean): void {
+  const m = syncMeta();
+  if (on === !!m.dirty[key]) return;
+  if (on) m.dirty[key] = 1;
+  else delete m.dirty[key];
+  saveMeta();
+}
+
+const baseValues = new Map<string, unknown>();
+const staleKeys = new Set<string>();
+
+// App-level listeners: called after a conflict was merged, so the app can
+// re-read the affected keys (the store re-hydrates).
+type RemoteListener = (keys: string[]) => void;
+const remoteListeners = new Set<RemoteListener>();
+export function onRemoteChange(fn: RemoteListener): () => void {
+  remoteListeners.add(fn);
+  return () => remoteListeners.delete(fn);
+}
+
+let changedKeys: string[] = [];
+let notifyTimer: ReturnType<typeof setTimeout> | null = null;
+function notifyRemote(key: string): void {
+  if (!changedKeys.includes(key)) changedKeys.push(key);
+  if (notifyTimer) return;
+  notifyTimer = setTimeout(() => {
+    notifyTimer = null;
+    const keys = changedKeys;
+    changedKeys = [];
+    showToast('Данные обновились на другом устройстве');
+    remoteListeners.forEach((fn) => {
+      try {
+        fn(keys);
+      } catch {
+        /* a listener must not break sync */
+      }
+    });
+  }, 400);
+}
+
+// The cache used by the queue (set by ServerStorage) — to keep it in step.
+let queueCache: Storage | null = null;
+
+/**
+ * The server holds `remote` at `rev`, but this device wanted to write `local`.
+ * Merge, rebase the pending write on `rev`, update the cache and tell the app.
+ */
+function applyConflict(key: string, local: unknown, remote: unknown, rev: number): unknown {
+  const base = baseValues.has(key) ? baseValues.get(key) : undefined;
+  // A newer local write may have been queued meanwhile — merge that one.
+  const mine = pendingWrites.has(key) ? pendingWrites.get(key) : local;
+  const merged = resolveConflict(key, base, mine, remote, staleKeys.has(key));
+  staleKeys.delete(key);
+  baseValues.set(key, remote);
+  setRev(key, rev);
+  if (deepEqual(merged, remote)) {
+    pendingWrites.delete(key);
+    setDirty(key, false);
+  } else {
+    pendingWrites.set(key, merged);
+    setDirty(key, true);
+  }
+  if (queueCache) void queueCache.set(key, merged).catch(() => {});
+  if (!deepEqual(merged, mine)) notifyRemote(key);
+  return merged;
+}
+
+/** Fetch one key from the server: value and rev. */
+async function fetchRemote(key: string): Promise<{ value: unknown; rev: number }> {
+  const { values, revs } = await serverCall<{
+    values: Record<string, unknown>;
+    revs?: Record<string, number>;
+  }>('/api/store/get', { keys: [key] });
+  return { value: values?.[key] ?? null, rev: Number(revs?.[key] ?? 0) || 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -221,6 +367,32 @@ function scheduleFlush(delayMs = 0): void {
   }, delayMs);
 }
 
+/**
+ * Before the first write of a key whose copy came from the offline cache (or
+ * whose server rev this device never learned), compare with the server.
+ * Returns false when the queued value was replaced by a merge (send it next
+ * round) — true when the queued value can go as is.
+ */
+async function reconcile(key: string, value: unknown): Promise<boolean> {
+  const known = syncMeta().revs[key];
+  if (!staleKeys.has(key) && known !== undefined) return true;
+  const remote = await fetchRemote(key);
+  if (remote.value === null) {
+    // Nothing on the server (or it was removed): our copy goes up as is.
+    setRev(key, remote.rev);
+    staleKeys.delete(key);
+    return true;
+  }
+  if (known !== undefined && remote.rev === known) {
+    // Nobody wrote since our copy was synced — safe to send.
+    baseValues.set(key, remote.value);
+    staleKeys.delete(key);
+    return true;
+  }
+  applyConflict(key, value, remote.value, remote.rev);
+  return false;
+}
+
 async function flushPending(): Promise<void> {
   if (flushing || !serverActive()) return;
   flushing = true;
@@ -228,12 +400,34 @@ async function flushPending(): Promise<void> {
     while (pendingWrites.size > 0) {
       const [key, value] = pendingWrites.entries().next().value as [string, unknown];
       try {
-        await serverCall('/api/store/set', { key, value });
+        if (!(await reconcile(key, value))) continue;
+        const sent = pendingWrites.get(key);
+        if (sent === undefined) continue;
+        const baseRev = syncMeta().revs[key] ?? 0;
+        const res = await serverCall<{ rev?: number }>('/api/store/set', {
+          key,
+          value: sent,
+          baseRev,
+        });
+        if (typeof res.rev === 'number') setRev(key, res.rev);
+        baseValues.set(key, sent);
         // Drop only if it wasn't replaced by a newer value while in flight.
-        if (pendingWrites.get(key) === value) pendingWrites.delete(key);
+        if (pendingWrites.get(key) === sent) {
+          pendingWrites.delete(key);
+          setDirty(key, false);
+        }
         consecutiveFailures = 0;
         reportPending();
-      } catch {
+      } catch (err) {
+        if (err instanceof StoreHttpError && err.status === 409) {
+          const body = (err.body ?? {}) as { value?: unknown; rev?: number };
+          const local = pendingWrites.get(key);
+          if (local !== undefined) {
+            applyConflict(key, local, body.value ?? null, Number(body.rev ?? 0) || 0);
+          }
+          reportPending();
+          continue;
+        }
         consecutiveFailures += 1;
         if (consecutiveFailures === 3 && !inErrorState) {
           inErrorState = true;
@@ -262,38 +456,71 @@ if (typeof window !== 'undefined') {
   });
 }
 
-class ServerStorage implements Storage {
+export class ServerStorage implements Storage {
   constructor(
     private cache: Storage,
     private migrate: Storage | null,
-  ) {}
+  ) {
+    queueCache = cache;
+  }
 
   async get<T>(key: string): Promise<T | null> {
+    // A write still waiting for the server is this device's newest value.
+    if (pendingWrites.has(key)) return pendingWrites.get(key) as T;
     if (serverActive()) {
+      let remote: { value: unknown; rev: number };
       try {
-        const { values } = await serverCall<{ values: Record<string, T | null> }>(
-          '/api/store/get',
-          { keys: [key] },
-        );
-        const value = values?.[key] ?? null;
-        if (value !== null) {
-          void this.cache.set(key, value).catch(() => {});
-          return value;
-        }
-        // Server has nothing yet — migrate from CloudStorage / localStorage once.
-        const fallback =
-          (this.migrate ? await this.migrate.get<T>(key) : null) ?? (await this.cache.get<T>(key));
-        if (fallback !== null) {
-          void serverCall('/api/store/set', { key, value: fallback }).catch(() => {});
-          void this.cache.set(key, fallback).catch(() => {});
-        }
-        return fallback;
+        remote = await fetchRemote(key);
       } catch {
-        // Offline / server error → best available local copy.
-        return (
-          (await this.cache.get<T>(key)) ?? (this.migrate ? await this.migrate.get<T>(key) : null)
-        );
+        // Offline / server error → best available local copy. It may be old:
+        // it is not sent anywhere until compared with the server (`stale`).
+        const local =
+          (await this.cache.get<T>(key)) ?? (this.migrate ? await this.migrate.get<T>(key) : null);
+        if (local !== null) staleKeys.add(key);
+        return local;
       }
+      staleKeys.delete(key);
+      if (pendingWrites.has(key)) return pendingWrites.get(key) as T;
+      const m = syncMeta();
+      const cached = await this.cache.get<T>(key);
+      if (m.dirty[key] && cached !== null) {
+        // The last session ended with an unconfirmed local edit (beacon on close).
+        if (deepEqual(cached, remote.value)) {
+          setDirty(key, false);
+        } else if (remote.value === null || m.revs[key] === remote.rev) {
+          // The server didn't change since: our edit is the newest — resend it.
+          baseValues.set(key, remote.value);
+          setRev(key, remote.rev);
+          pendingWrites.set(key, cached);
+          reportPending();
+          scheduleFlush();
+          return cached;
+        } else {
+          baseValues.delete(key); // the base of that edit is unknown
+          const merged = applyConflict(key, cached, remote.value, remote.rev);
+          reportPending();
+          scheduleFlush();
+          return merged as T;
+        }
+      }
+      if (remote.value !== null) {
+        baseValues.set(key, remote.value);
+        setRev(key, remote.rev);
+        void this.cache.set(key, remote.value).catch(() => {});
+        return remote.value as T;
+      }
+      setRev(key, remote.rev);
+      // Server has nothing yet — migrate from CloudStorage / localStorage once.
+      const fallback = (this.migrate ? await this.migrate.get<T>(key) : null) ?? cached;
+      if (fallback !== null) {
+        baseValues.set(key, null);
+        pendingWrites.set(key, fallback);
+        setDirty(key, true);
+        reportPending();
+        scheduleFlush();
+        void this.cache.set(key, fallback).catch(() => {});
+      }
+      return fallback;
     }
     return (this.migrate ? await this.migrate.get<T>(key) : null) ?? (await this.cache.get<T>(key));
   }
@@ -301,16 +528,22 @@ class ServerStorage implements Storage {
   async set<T>(key: string, value: T): Promise<void> {
     await this.cache.set(key, value).catch(() => {});
     if (serverActive()) {
+      setDirty(key, true);
+      const rev = syncMeta().revs[key];
       // When the app is being hidden/closed, a normal fetch may be killed —
-      // sendBeacon is delivered reliably by the browser.
+      // sendBeacon is delivered reliably by the browser. Only for a key we have
+      // compared with the server: the beacon carries baseRev, and a refused
+      // beacon is caught next launch by the `dirty` flag.
       if (
+        rev !== undefined &&
+        !staleKeys.has(key) &&
         typeof document !== 'undefined' &&
         document.visibilityState === 'hidden' &&
         typeof navigator !== 'undefined' &&
         navigator.sendBeacon
       ) {
         try {
-          const blob = new Blob([JSON.stringify(withAuth({ key, value }))], {
+          const blob = new Blob([JSON.stringify(withAuth({ key, value, baseRev: rev }))], {
             type: 'application/json',
           });
           if (navigator.sendBeacon('/api/store/set', blob)) {
@@ -334,7 +567,15 @@ class ServerStorage implements Storage {
   async remove(key: string): Promise<void> {
     await this.cache.remove(key).catch(() => {});
     if (serverActive()) {
-      await serverCall('/api/store/remove', { key }).catch(() => {});
+      pendingWrites.delete(key);
+      setDirty(key, false);
+      try {
+        const res = await serverCall<{ rev?: number }>('/api/store/remove', { key });
+        if (typeof res.rev === 'number') setRev(key, res.rev);
+        baseValues.set(key, null);
+      } catch {
+        /* best effort, as before */
+      }
     } else if (this.migrate) {
       await this.migrate.remove(key).catch(() => {});
     }
@@ -343,6 +584,31 @@ class ServerStorage implements Storage {
   async keys(): Promise<string[]> {
     return this.cache.keys();
   }
+}
+
+/** Test hook: forget all in-memory sync state. */
+export function __resetSyncForTests(): void {
+  meta = null;
+  baseValues.clear();
+  staleKeys.clear();
+  pendingWrites.clear();
+  changedKeys = [];
+  if (notifyTimer) clearTimeout(notifyTimer);
+  notifyTimer = null;
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = null;
+  flushing = false;
+  consecutiveFailures = 0;
+  inErrorState = false;
+}
+
+/** Test hook: run the queue now and wait for it. */
+export async function __flushForTests(): Promise<void> {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  await flushPending();
 }
 
 let cached: Storage | null = null;
