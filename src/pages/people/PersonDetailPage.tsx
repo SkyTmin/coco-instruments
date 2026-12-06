@@ -40,6 +40,7 @@ import {
   personInitials,
 } from '@/lib/people';
 import { notifySuccess, notifyWarning, tapLight } from '@/lib/haptics';
+import { showUndo } from '@/components/UndoBar';
 
 type SheetKind = 'preference' | 'gift' | 'conversation' | 'promise' | 'meet' | 'relation' | 'note';
 
@@ -453,7 +454,7 @@ export function PersonDetailPage() {
           message={`«${person.name}» и все связанные записи в разделе Люди исчезнут.`}
           onClose={() => setConfirmDelete(false)}
           onConfirm={() => {
-            removePerson(person.id);
+            showUndo(removePerson(person.id), 'Человек удалён');
             notifyWarning();
             navigate('/people', { replace: true });
           }}

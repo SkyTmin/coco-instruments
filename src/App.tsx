@@ -22,6 +22,7 @@ import { useFinanceStore } from '@/store';
 import { setServerAuth, setWebAuth } from '@/lib/storage';
 import { resolveDark, useThemePref } from '@/lib/theme';
 import { syncReminders } from '@/lib/reminders';
+import { UndoHost } from '@/components/UndoBar';
 import { closeTopOverlay } from '@/lib/escape-stack';
 import { InputRoot } from '@/input/InputRoot';
 import { GameShellRoot } from '@/game-shell/GameShellRoot';
@@ -547,6 +548,7 @@ function AppShell({ platform, isDark, webMode, rawInitData }: AppShellProps) {
           </Suspense>
         </CropProvider>
         <ToastHost />
+        <UndoHost />
         {/* Итог захода живёт над всем приложением: заход закрывают откуда
             угодно, а чаще всего — просто закрыв Telegram. */}
         <SessionCard />

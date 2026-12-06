@@ -9,6 +9,7 @@ import { tagColor } from '@/lib/tag-color';
 import { normalizeNoteTitle, parseNoteTags } from '@/lib/notes-graph';
 import { noteExcerpt } from '@/lib/notes-markdown';
 import { notifyWarning, selectionChanged, tapLight } from '@/lib/haptics';
+import { showUndo } from '@/components/UndoBar';
 
 const dayFmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' });
 const clockFmt = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
@@ -134,7 +135,7 @@ export function NotesPage() {
             danger: true,
             onClick: () => {
               notifyWarning();
-              removeNote(note.id);
+              showUndo(removeNote(note.id), 'Заметка удалена');
             },
           },
         ]}

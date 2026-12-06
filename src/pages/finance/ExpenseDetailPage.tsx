@@ -18,6 +18,7 @@ import { todayISO } from '@/lib/date';
 import { formatDate, formatRUB, monthsLabel } from '@/lib/format';
 import { burstConfetti } from '@/lib/confetti';
 import { notifySuccess, notifyWarning, tapLight } from '@/lib/haptics';
+import { showUndo } from '@/components/UndoBar';
 
 function num(s: string): number {
   const n = parseFloat(s.replace(',', '.'));
@@ -306,7 +307,7 @@ export function ExpenseDetailPage() {
         <ConfirmDialog
           message={`Удалить «${obligation.name}» и все его платежи?`}
           onConfirm={() => {
-            removeExpense(id);
+            showUndo(removeExpense(id));
             notifyWarning();
             navigate('/finance/expenses', { replace: true });
           }}

@@ -6,6 +6,7 @@ import { useFinanceStore } from '@/store';
 import { computeRecurring } from '@/lib/finance-calc';
 import { formatDate, formatRUB, intervalLabel } from '@/lib/format';
 import { notifyWarning, tapLight } from '@/lib/haptics';
+import { showUndo } from '@/components/UndoBar';
 
 export function RecurringDetailPage() {
   const { id } = useParams();
@@ -105,7 +106,7 @@ export function RecurringDetailPage() {
         <ConfirmDialog
           message={`Удалить регулярный платёж «${item.name}»?`}
           onConfirm={() => {
-            removeRecurring(id);
+            showUndo(removeRecurring(id));
             notifyWarning();
             navigate('/finance/expenses', { replace: true });
           }}

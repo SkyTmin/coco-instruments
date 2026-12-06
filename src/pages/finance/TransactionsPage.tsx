@@ -9,6 +9,7 @@ import { monthBounds } from '@/lib/analytics';
 import { addMonths, parseISO, toISO, todayISO } from '@/lib/date';
 import { formatDate, formatRUB } from '@/lib/format';
 import { notifyWarning, tapLight } from '@/lib/haptics';
+import { showUndo } from '@/components/UndoBar';
 
 const monthTitleFmt = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' });
 
@@ -45,7 +46,7 @@ export function TransactionsPage() {
   const doDelete = () => {
     if (!confirm) return;
     notifyWarning();
-    removeTransaction(confirm.id);
+    showUndo(removeTransaction(confirm.id));
     setConfirm(null);
   };
 

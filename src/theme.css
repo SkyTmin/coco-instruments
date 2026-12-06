@@ -8220,6 +8220,40 @@ input[type='datetime-local'] {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
   animation: toast-in 0.22s ease;
 }
+.undo-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 18px;
+  border-radius: 16px;
+  background: #221b17;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+  animation: toast-in 0.22s ease;
+}
+.undo-bar__text {
+  flex: 1;
+  min-width: 0;
+}
+.undo-bar__btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent, #f5a35b);
+  color: #1b1208;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
 .toast--error {
   background: #c0392b;
   color: #fff;

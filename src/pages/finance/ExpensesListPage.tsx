@@ -5,6 +5,7 @@ import { IconPencil, IconTrash } from '@/components/icons';
 import { ObligationMiniCard, RecurringMiniCard } from '@/components/finance-cards';
 import { useFinanceStore } from '@/store';
 import { notifyWarning, tapLight } from '@/lib/haptics';
+import { showUndo } from '@/components/UndoBar';
 
 type Tab = 'once' | 'recurring';
 type Confirm = { kind: 'obligation' | 'recurring'; id: string; name: string };
@@ -38,8 +39,9 @@ export function ExpensesListPage() {
   const doDelete = () => {
     if (!confirm) return;
     notifyWarning();
-    if (confirm.kind === 'obligation') removeExpense(confirm.id);
-    else removeRecurring(confirm.id);
+    showUndo(
+      confirm.kind === 'obligation' ? removeExpense(confirm.id) : removeRecurring(confirm.id),
+    );
     setConfirm(null);
   };
 

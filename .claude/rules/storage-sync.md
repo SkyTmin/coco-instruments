@@ -64,3 +64,15 @@ website, could overwrite the server.
   person (`quickPeopleOrder`: favourites, then recent `updatedAt`, search ignores case/«ё»), one
   line, type: Мелочь → Preference `other`; Предпочтение → Preference with a kind chip (default
   `other`); Разговор → Conversation today, importance normal. Enter saves.
+
+## Undo delete (v2.178) — `lib/undo.ts`, `components/UndoBar.tsx`, store removers
+
+- `removePerson/removeNote/removeExpense/removeRecurring/removeTransaction/removeItem` return an
+  undo function. They record what was taken out and where (`takeOut`/`takeRefs`); undo puts it
+  back at the old index (`putBack`/`putRefs`), skipping ids already present. Person undo restores
+  preferences, gifts, conversations, promises, meet ideas, note links and relations (a relation
+  only if the other person still exists); wardrobe item undo restores outfit/collection refs and
+  fitting.
+- UI calls `showUndo(remover(id), text)` → `UndoHost` (App) shows «… · Отменить» for 6 s; a new
+  delete replaces the bar. ChatNotePage's empty-note cleanup is not an explicit delete — only its
+  delete button shows undo. Tests: `undo.test.ts`, `undo-store.test.ts`.

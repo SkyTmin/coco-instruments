@@ -13,6 +13,7 @@ import type { MessageExtra } from '@/lib/notes-messages';
 import { deriveFromMessages, makeMessage, materializeMessages } from '@/lib/notes-messages';
 import { buildMessageLink } from '@/lib/notes-markdown';
 import { notifySuccess, selectionChanged, tapLight } from '@/lib/haptics';
+import { showUndo } from '@/components/UndoBar';
 
 export function ChatNotePage() {
   const navigate = useNavigate();
@@ -139,7 +140,7 @@ export function ChatNotePage() {
 
   const deleteNote = () => {
     deleted.current = true;
-    if (currentId.current) removeNote(currentId.current);
+    if (currentId.current) showUndo(removeNote(currentId.current), 'Заметка удалена');
     setConfirmDelete(false);
     notifySuccess();
     navigate('/notes', { replace: true });

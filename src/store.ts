@@ -79,6 +79,7 @@ export const DEFAULT_CALCULATOR_PREFS: CalculatorPrefs = {
   scientific: false,
 };
 import { getStorage, onRemoteChange, STORAGE_KEYS } from '@/lib/storage';
+import { putBack, putRefs, takeOut, takeRefs } from '@/lib/undo';
 import { deleteAttachmentFile } from '@/lib/images';
 import type { SkinId } from '@/lib/skins';
 import {
@@ -1274,7 +1275,8 @@ interface FinanceState {
 
   addExpense: (draft: ObligationDraft) => Obligation;
   updateExpense: (id: string, patch: Partial<Obligation>) => void;
-  removeExpense: (id: string) => void;
+  /** Returns «undo»: puts everything removed back (v2.178). */
+  removeExpense: (id: string) => () => void;
   getExpense: (id: string) => Obligation | undefined;
 
   addPayment: (expenseId: string, payment: Omit<Payment, 'id'>) => void;
@@ -1288,12 +1290,14 @@ interface FinanceState {
 
   addRecurring: (draft: RecurringDraft) => RecurringPayment;
   updateRecurring: (id: string, patch: Partial<RecurringPayment>) => void;
-  removeRecurring: (id: string) => void;
+  /** Returns «undo»: puts everything removed back (v2.178). */
+  removeRecurring: (id: string) => () => void;
   getRecurring: (id: string) => RecurringPayment | undefined;
 
   addTransaction: (draft: TransactionDraft) => Transaction;
   updateTransaction: (id: string, patch: Partial<Transaction>) => void;
-  removeTransaction: (id: string) => void;
+  /** Returns «undo»: puts everything removed back (v2.178). */
+  removeTransaction: (id: string) => () => void;
   getTransaction: (id: string) => Transaction | undefined;
 
   addSalaryTemplate: (name: string, config: SalaryConfig) => SalaryTemplate;
@@ -1344,7 +1348,8 @@ interface FinanceState {
   removeTagMessages: (tag: string, messageIds: string[]) => void;
   setTagMessagePinned: (tag: string, messageId: string, pinned: boolean) => void;
   updateNote: (id: string, patch: Partial<Note>) => void;
-  removeNote: (id: string) => void;
+  /** Returns «undo»: puts everything removed back (v2.178). */
+  removeNote: (id: string) => () => void;
   setNotePinned: (id: string, pinned: boolean) => void;
   setNoteDepsHidden: (id: string, hidden: boolean) => void;
   getNote: (id: string) => Note | undefined;
@@ -1355,7 +1360,8 @@ interface FinanceState {
 
   addPerson: (draft: PersonDraft) => Person;
   updatePerson: (id: string, patch: Partial<Person>) => void;
-  removePerson: (id: string) => void;
+  /** Returns «undo»: puts everything removed back (v2.178). */
+  removePerson: (id: string) => () => void;
   getPerson: (id: string) => Person | undefined;
 
   addPreference: (draft: PreferenceDraft) => Preference;
@@ -1393,7 +1399,8 @@ interface FinanceState {
 
   addItem: (draft: WardrobeItemDraft) => WardrobeItem;
   updateItem: (id: string, patch: Partial<WardrobeItem>) => void;
-  removeItem: (id: string) => void;
+  /** Returns «undo»: puts everything removed back (v2.178). */
+  removeItem: (id: string) => () => void;
   getItem: (id: string) => WardrobeItem | undefined;
 
   addOutfit: (draft: OutfitDraft) => Outfit;
@@ -2018,9 +2025,14 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   removeExpense: (id) => {
-    const expenses = get().expenses.filter((o) => o.id !== id);
+    const { kept: expenses, removed } = takeOut(get().expenses, (o) => o.id === id);
     set({ expenses });
     persistExpenses(expenses);
+    return () => {
+      const back = putBack(get().expenses, removed);
+      set({ expenses: back });
+      persistExpenses(back);
+    };
   },
 
   getExpense: (id) => get().expenses.find((o) => o.id === id),
@@ -2101,9 +2113,14 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   removeRecurring: (id) => {
-    const recurring = get().recurring.filter((r) => r.id !== id);
+    const { kept: recurring, removed } = takeOut(get().recurring, (r) => r.id === id);
     set({ recurring });
     persistRecurring(recurring);
+    return () => {
+      const back = putBack(get().recurring, removed);
+      set({ recurring: back });
+      persistRecurring(back);
+    };
   },
 
   getRecurring: (id) => get().recurring.find((r) => r.id === id),
@@ -2126,9 +2143,14 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   removeTransaction: (id) => {
-    const transactions = get().transactions.filter((t) => t.id !== id);
+    const { kept: transactions, removed } = takeOut(get().transactions, (t) => t.id === id);
     set({ transactions });
     persistTransactions(transactions);
+    return () => {
+      const back = putBack(get().transactions, removed);
+      set({ transactions: back });
+      persistTransactions(back);
+    };
   },
 
   getTransaction: (id) => get().transactions.find((t) => t.id === id),
@@ -2390,11 +2412,17 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   removeNote: (id) => {
-    const notes = get().notes.filter((n) => n.id !== id);
-    const personNoteLinks = get().personNoteLinks.filter((link) => link.noteId !== id);
-    set({ notes, personNoteLinks });
-    persistNotes(notes, get().noteLists, get().tagPages);
+    const n = takeOut(get().notes, (x) => x.id === id);
+    const l = takeOut(get().personNoteLinks, (link) => link.noteId === id);
+    set({ notes: n.kept, personNoteLinks: l.kept });
+    persistNotes(n.kept, get().noteLists, get().tagPages);
     persistPeople(peopleSnapshot(get()));
+    return () => {
+      const notes = putBack(get().notes, n.removed);
+      set({ notes, personNoteLinks: putBack(get().personNoteLinks, l.removed) });
+      persistNotes(notes, get().noteLists, get().tagPages);
+      persistPeople(peopleSnapshot(get()));
+    };
   },
 
   // Pin/unpin — a position preference, so it doesn't bump updatedAt.
@@ -2518,27 +2546,52 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   removePerson: (id) => {
-    const people = get().people.filter((person) => person.id !== id);
-    const preferences = get().preferences.filter((item) => item.personId !== id);
-    const gifts = get().gifts.filter((item) => item.personId !== id);
-    const conversations = get().conversations.filter((item) => item.personId !== id);
-    const promises = get().promises.filter((item) => item.personId !== id);
-    const meetIdeas = get().meetIdeas.filter((item) => item.personId !== id);
-    const personRelations = get().personRelations.filter(
-      (item) => item.fromPersonId !== id && item.toPersonId !== id,
+    const s0 = get();
+    const own = (item: { personId: string }) => item.personId === id;
+    const people = takeOut(s0.people, (person) => person.id === id);
+    const preferences = takeOut(s0.preferences, own);
+    const gifts = takeOut(s0.gifts, own);
+    const conversations = takeOut(s0.conversations, own);
+    const promises = takeOut(s0.promises, own);
+    const meetIdeas = takeOut(s0.meetIdeas, own);
+    const personRelations = takeOut(
+      s0.personRelations,
+      (item) => item.fromPersonId === id || item.toPersonId === id,
     );
-    const personNoteLinks = get().personNoteLinks.filter((item) => item.personId !== id);
+    const personNoteLinks = takeOut(s0.personNoteLinks, own);
     set({
-      people,
-      preferences,
-      gifts,
-      conversations,
-      promises,
-      meetIdeas,
-      personRelations,
-      personNoteLinks,
+      people: people.kept,
+      preferences: preferences.kept,
+      gifts: gifts.kept,
+      conversations: conversations.kept,
+      promises: promises.kept,
+      meetIdeas: meetIdeas.kept,
+      personRelations: personRelations.kept,
+      personNoteLinks: personNoteLinks.kept,
     });
     persistPeople(peopleSnapshot(get()));
+    return () => {
+      const s = get();
+      const back = putBack(s.people, people.removed);
+      // A relation goes back only if the person on its other end still exists.
+      const ids = new Set(back.map((p) => p.id));
+      set({
+        people: back,
+        preferences: putBack(s.preferences, preferences.removed),
+        gifts: putBack(s.gifts, gifts.removed),
+        conversations: putBack(s.conversations, conversations.removed),
+        promises: putBack(s.promises, promises.removed),
+        meetIdeas: putBack(s.meetIdeas, meetIdeas.removed),
+        personRelations: putBack(
+          s.personRelations,
+          personRelations.removed.filter(
+            (r) => ids.has(r.item.fromPersonId) && ids.has(r.item.toPersonId),
+          ),
+        ),
+        personNoteLinks: putBack(s.personNoteLinks, personNoteLinks.removed),
+      });
+      persistPeople(peopleSnapshot(get()));
+    };
   },
 
   getPerson: (id) => get().people.find((person) => person.id === id),
@@ -2979,20 +3032,31 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   removeItem: (id) => {
-    const wardrobe = get().wardrobe.filter((it) => it.id !== id);
+    const s0 = get();
+    const w = takeOut(s0.wardrobe, (it) => it.id === id);
     // Detach the item from any outfit / collection that referenced it.
-    const outfits = get().outfits.map((o) =>
-      o.itemIds.includes(id) ? { ...o, itemIds: o.itemIds.filter((x) => x !== id) } : o,
-    );
-    const collections = get().collections.map((c) =>
-      c.itemIds.includes(id) ? { ...c, itemIds: c.itemIds.filter((x) => x !== id) } : c,
-    );
-    const fitting = get().fitting.filter((x) => x !== id);
-    set({ wardrobe, outfits, collections, fitting });
-    persistWardrobe(wardrobe);
-    persistOutfits(outfits);
-    persistCollections(collections);
+    const o = takeRefs(s0.outfits, id);
+    const c = takeRefs(s0.collections, id);
+    const fitIndex = s0.fitting.indexOf(id);
+    const fitting = s0.fitting.filter((x) => x !== id);
+    set({ wardrobe: w.kept, outfits: o.owners, collections: c.owners, fitting });
+    persistWardrobe(w.kept);
+    persistOutfits(o.owners);
+    persistCollections(c.owners);
     persistFitting(fitting);
+    return () => {
+      const s = get();
+      const wardrobe = putBack(s.wardrobe, w.removed);
+      const outfits = putRefs(s.outfits, id, o.refs);
+      const collections = putRefs(s.collections, id, c.refs);
+      const fit = s.fitting.slice();
+      if (fitIndex >= 0 && !fit.includes(id)) fit.splice(Math.min(fitIndex, fit.length), 0, id);
+      set({ wardrobe, outfits, collections, fitting: fit });
+      persistWardrobe(wardrobe);
+      persistOutfits(outfits);
+      persistCollections(collections);
+      persistFitting(fit);
+    };
   },
 
   getItem: (id) => get().wardrobe.find((it) => it.id === id),

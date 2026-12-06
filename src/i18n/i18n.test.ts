@@ -144,6 +144,7 @@ const INSTRUMENTS = new Set([
   'src/components/Photo.tsx',
   'src/components/PhotoPicker.tsx',
   'src/components/QuickPersonNote.tsx',
+  'src/components/UndoBar.tsx',
   'src/components/ShapeDiagram.tsx',
   'src/components/SyncIndicator.tsx',
   'src/components/clothing-cards.tsx',

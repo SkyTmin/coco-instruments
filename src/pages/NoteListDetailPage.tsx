@@ -8,6 +8,7 @@ import { noteSnippet, relativeDate } from '@/pages/NotesPage';
 import { notifyWarning, selectionChanged, tapLight } from '@/lib/haptics';
 import { NotesHelpButton } from '@/components/NotesGuide';
 import { tagColor } from '@/lib/tag-color';
+import { showUndo } from '@/components/UndoBar';
 
 export function NoteListDetailPage() {
   const navigate = useNavigate();
@@ -146,7 +147,7 @@ export function NoteListDetailPage() {
                     danger: true,
                     onClick: () => {
                       notifyWarning();
-                      removeNote(note.id);
+                      showUndo(removeNote(note.id), 'Заметка удалена');
                     },
                   },
                 ]}

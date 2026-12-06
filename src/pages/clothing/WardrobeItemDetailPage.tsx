@@ -7,6 +7,7 @@ import { Photo } from '@/components/Photo';
 import { CATEGORY_EMOJI, CATEGORY_LABEL, SEASON_LABEL } from '@/lib/clothing';
 import { attachmentHref } from '@/lib/images';
 import { notifySuccess, notifyWarning, selectionChanged, tapLight } from '@/lib/haptics';
+import { showUndo } from '@/components/UndoBar';
 
 export function WardrobeItemDetailPage() {
   const { id } = useParams();
@@ -162,7 +163,7 @@ export function WardrobeItemDetailPage() {
         <ConfirmDialog
           message={`Удалить «${item.name}»?`}
           onConfirm={() => {
-            removeItem(id);
+            showUndo(removeItem(id), 'Вещь удалена');
             notifyWarning();
             navigate('/clothing/wardrobe', { replace: true });
           }}
