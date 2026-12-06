@@ -93,10 +93,9 @@ describe('sync-merge', () => {
     // Server deleted b, local untouched → b gone. Local deleted a, server untouched → a gone.
     expect(mergeRecords(base, [person('b', 'B')], [person('a', 'A')])).toEqual([]);
     // Server deleted b, but local edited it → kept.
-    expect(mergeRecords(base, [person('a', 'A'), person('b', 'B2', 3)], [person('a', 'A')])).toEqual([
-      person('a', 'A'),
-      person('b', 'B2', 3),
-    ]);
+    expect(
+      mergeRecords(base, [person('a', 'A'), person('b', 'B2', 3)], [person('a', 'A')]),
+    ).toEqual([person('a', 'A'), person('b', 'B2', 3)]);
   });
 
   it('without a base nothing counts as deleted (union)', () => {

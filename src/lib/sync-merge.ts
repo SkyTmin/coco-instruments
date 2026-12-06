@@ -103,7 +103,13 @@ export function mergeRecords(base: Rec[] | undefined, local: Rec[], remote: Rec[
 }
 
 /** One field taken whole: whichever side changed since the base; both — `prefer`. */
-function pickWhole(b: unknown, l: unknown, v: unknown, hasBase: boolean, prefer: 'local' | 'remote') {
+function pickWhole(
+  b: unknown,
+  l: unknown,
+  v: unknown,
+  hasBase: boolean,
+  prefer: 'local' | 'remote',
+) {
   if (deepEqual(l, v)) return l;
   if (hasBase) {
     if (deepEqual(l, b)) return v;

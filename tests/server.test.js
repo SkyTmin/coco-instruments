@@ -215,7 +215,9 @@ describe('store', () => {
 
   it('revs: remove bumps the rev so a stale writer conflicts', async () => {
     const initData = initDataFor();
-    await request(app).post('/api/store/set').send({ initData, key: 'rm-key', value: 1, baseRev: 0 });
+    await request(app)
+      .post('/api/store/set')
+      .send({ initData, key: 'rm-key', value: 1, baseRev: 0 });
     const rm = await request(app).post('/api/store/remove').send({ initData, key: 'rm-key' });
     expect(rm.body.rev).toBe(2);
     const stale = await request(app)

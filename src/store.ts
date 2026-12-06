@@ -5595,4 +5595,3 @@ if (typeof window !== 'undefined') {
     if (useFinanceStore.getState().hydrated) void useFinanceStore.getState().hydrate();
   });
 }
-
