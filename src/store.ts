@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { mergePeoplePack, type PeoplePackMerge } from '@/lib/people-pack';
 import type {
   Attachment,
   CalculatorBlob,
@@ -1386,6 +1387,9 @@ interface FinanceState {
   setCalculatorPrefs: (patch: Partial<CalculatorPrefs>) => void;
   exportAll: () => ExportBundle;
   importAll: (payload: unknown) => boolean;
+  /** Adds people (and their notes, links, events) from a people-pack file.
+   *  Append-only: existing records are never changed or removed. */
+  mergePeoplePack: (payload: unknown) => PeoplePackMerge | null;
 
   addItem: (draft: WardrobeItemDraft) => WardrobeItem;
   updateItem: (id: string, patch: Partial<WardrobeItem>) => void;
@@ -2841,6 +2845,30 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         reminderPrefs: s.reminderPrefs,
       },
     };
+  },
+
+  mergePeoplePack: (payload) => {
+    const s = get();
+    const res = mergePeoplePack(
+      {
+        people: s.people,
+        preferences: s.preferences,
+        gifts: s.gifts,
+        conversations: s.conversations,
+        promises: s.promises,
+        meetIdeas: s.meetIdeas,
+        personRelations: s.personRelations,
+        personNoteLinks: s.personNoteLinks,
+        notes: s.notes,
+      },
+      payload,
+    );
+    if (!res || !res.total) return res;
+    set({ ...res.state });
+    const st = get();
+    if (res.added.notes) persistNotes(st.notes, st.noteLists, st.tagPages);
+    persistPeople(peopleSnapshot(st));
+    return res;
   },
 
   importAll: (payload) => {

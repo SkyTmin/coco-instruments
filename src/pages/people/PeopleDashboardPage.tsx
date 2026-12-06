@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AnimatedNumber, EmptyState, Screen, Skeleton, StatTile } from '@/components/ui';
+import { AnimatedNumber, EmptyState, Screen, Sheet, Skeleton, StatTile } from '@/components/ui';
 import { IconHeart, IconPlus } from '@/components/icons';
 import { useFinanceStore } from '@/store';
 import { attachmentHref } from '@/lib/images';
@@ -18,7 +18,8 @@ import {
 } from '@/lib/people';
 import { normalizeNoteTitle } from '@/lib/notes-graph';
 import { relativeDay } from '@/lib/format';
-import { selectionChanged, tapLight } from '@/lib/haptics';
+import { notifySuccess, notifyWarning, selectionChanged, tapLight } from '@/lib/haptics';
+import { isPeoplePack, mergePeoplePack, peoplePackSummary } from '@/lib/people-pack';
 
 type PeopleFilter = 'all' | 'close' | 'family' | 'friend' | 'work' | 'favorite' | 'birthday';
 
@@ -49,6 +50,45 @@ export function PeopleDashboardPage() {
   const hydrated = useFinanceStore((s) => s.hydrated);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<PeopleFilter>('all');
+  const mergePack = useFinanceStore((s) => s.mergePeoplePack);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pack, setPack] = useState<{ payload: unknown; summary: string } | null>(null);
+  const [packMsg, setPackMsg] = useState('');
+
+  const readPack = async (file: File) => {
+    setPackMsg('');
+    try {
+      const payload: unknown = JSON.parse(await file.text());
+      if (!isPeoplePack(payload)) {
+        setPackMsg('Это не файл «Люди» для Coco.');
+        notifyWarning();
+        return;
+      }
+      const s = useFinanceStore.getState();
+      const preview = mergePeoplePack(
+        {
+          people: s.people,
+          preferences: s.preferences,
+          gifts: s.gifts,
+          conversations: s.conversations,
+          promises: s.promises,
+          meetIdeas: s.meetIdeas,
+          personRelations: s.personRelations,
+          personNoteLinks: s.personNoteLinks,
+          notes: s.notes,
+        },
+        payload,
+      );
+      if (!preview?.total) {
+        setPackMsg('Всё из этого файла уже есть — ничего нового.');
+        return;
+      }
+      setPack({ payload, summary: peoplePackSummary(preview.added) });
+    } catch {
+      setPackMsg('Не удалось прочитать файл.');
+      notifyWarning();
+    }
+  };
 
   const stats = useMemo(() => peopleStats({ people, gifts, promises }), [people, gifts, promises]);
   const upcoming = useMemo(
@@ -117,6 +157,22 @@ export function PeopleDashboardPage() {
             <small>Имя, дата, короткая заметка — остальное потом</small>
           </span>
         </button>
+
+        <button className="btn btn--ghost btn--block" onClick={() => fileRef.current?.click()}>
+          Добавить из файла
+        </button>
+        {packMsg && <p className="muted">{packMsg}</p>}
+        <input
+          ref={fileRef}
+          hidden
+          type="file"
+          accept="application/json,.json"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void readPack(f);
+            e.target.value = '';
+          }}
+        />
 
         <div className="notes-search-wrap">
           <input
@@ -251,6 +307,35 @@ export function PeopleDashboardPage() {
           </div>
         )}
       </div>
+
+      {pack && (
+        <Sheet title="Добавить из файла?" onClose={() => setPack(null)}>
+          <p className="muted" style={{ marginTop: -4, marginBottom: 16 }}>
+            Добавится: {pack.summary}. Всё, что уже есть, останется как было — файл только добавляет
+            новое.
+          </p>
+          <div className="stack">
+            <button
+              className="btn btn--primary btn--block"
+              onClick={() => {
+                const res = mergePack(pack.payload);
+                setPack(null);
+                if (res?.total) {
+                  setPackMsg(`Добавлено: ${peoplePackSummary(res.added)} ✅`);
+                  notifySuccess();
+                } else {
+                  setPackMsg('Ничего нового не добавилось.');
+                }
+              }}
+            >
+              Добавить
+            </button>
+            <button className="btn btn--ghost btn--block" onClick={() => setPack(null)}>
+              Отмена
+            </button>
+          </div>
+        </Sheet>
+      )}
     </Screen>
   );
 }
