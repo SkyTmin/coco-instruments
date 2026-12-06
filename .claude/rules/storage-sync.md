@@ -48,3 +48,12 @@ website, could overwrite the server.
   of the record (file fields over ours, nothing erased, `updatedAt = now`), skips a change that
   would make the record invalid, then adds new ids as before. Default `accept` = none.
 - Sheet «Из файла»: «Добавлю: …», «Изменю» with checkboxes (off by default), «Отметить все».
+
+## Important dates (v2.176) — `Person.dates`, `lib/people.ts`, `PersonFormPage`, `PersonDetailPage`
+
+- `Person.dates?: PersonDate[]` `{id, title, date ISO, yearly}` — optional, old saves have none
+  (no migration). `personDates` drops rows without title/valid date. `nextPersonDate` → next
+  occurrence (`yearly`: this/next year, years count; once: the date, null when past).
+- Shown in «Скоро» (`kind: 'date'`, «День знакомства · 6 лет»), in the card («Главное»), and in
+  people reminders with the birthday leads: «Через 3 дня: День знакомства · 6 лет — Хатижа (17
+  февраля)». Edited in the person form («Важные даты», «+ Добавить дату», «каждый год»).

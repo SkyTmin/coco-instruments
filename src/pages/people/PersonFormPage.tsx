@@ -3,7 +3,8 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Screen } from '@/components/ui';
 import { PhotoPicker } from '@/components/PhotoPicker';
 import { useFinanceStore, type PersonDraft } from '@/store';
-import type { Attachment, PersonCategory, PersonCloseness } from '@/types';
+import type { Attachment, PersonCategory, PersonCloseness, PersonDate } from '@/types';
+import { genId } from '@/lib/id';
 import { CLOSENESS_LABEL, PERSON_CATEGORIES, personCategories, splitTags } from '@/lib/people';
 import { notifySuccess, selectionChanged } from '@/lib/haptics';
 
@@ -28,6 +29,9 @@ export function PersonFormPage() {
   const [city, setCity] = useState(existing?.city ?? '');
   const [tags, setTags] = useState(existing?.tags.join(', ') ?? '');
   const [favorite, setFavorite] = useState(existing?.favorite ?? false);
+  const [dates, setDates] = useState<PersonDate[]>(existing?.dates ?? []);
+  const patchDate = (dateId: string, patch: Partial<PersonDate>) =>
+    setDates((list) => list.map((d) => (d.id === dateId ? { ...d, ...patch } : d)));
 
   if (editing && !existing) return <Navigate to="/people" replace />;
 
@@ -53,6 +57,13 @@ export function PersonFormPage() {
       city: city.trim() || undefined,
       tags: splitTags(tags),
       favorite,
+      // Rows without a title or a date are dropped; none left → no field at all.
+      dates: (() => {
+        const clean = dates
+          .map((d) => ({ ...d, title: d.title.trim() }))
+          .filter((d) => d.title && /^\d{4}-\d{2}-\d{2}$/.test(d.date));
+        return clean.length ? clean : undefined;
+      })(),
     };
     if (existing) {
       updatePerson(existing.id, draft);
@@ -128,6 +139,61 @@ export function PersonFormPage() {
           value={birthday}
           onChange={(e) => setBirthday(e.target.value)}
         />
+      </div>
+
+      <div className="field">
+        <label className="field__label">Важные даты</label>
+        <div className="stack" style={{ gap: 8 }}>
+          {dates.map((d) => (
+            <div key={d.id} className="card" style={{ padding: 10 }}>
+              <div className="row" style={{ gap: 8 }}>
+                <input
+                  className="input"
+                  style={{ flex: 1, minWidth: 0 }}
+                  value={d.title}
+                  onChange={(e) => patchDate(d.id, { title: e.target.value })}
+                  placeholder="Напр. день знакомства"
+                />
+                <button
+                  type="button"
+                  className="icon-round"
+                  aria-label="Убрать дату"
+                  onClick={() => setDates((list) => list.filter((x) => x.id !== d.id))}
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="row" style={{ gap: 8, marginTop: 8, alignItems: 'center' }}>
+                <input
+                  className="input"
+                  style={{ flex: 1, minWidth: 0 }}
+                  type="date"
+                  value={d.date}
+                  onChange={(e) => patchDate(d.id, { date: e.target.value })}
+                />
+                <label className="row" style={{ gap: 6, alignItems: 'center', flex: 'none' }}>
+                  <input
+                    type="checkbox"
+                    style={{ width: 22, height: 22 }}
+                    checked={d.yearly}
+                    onChange={(e) => patchDate(d.id, { yearly: e.target.checked })}
+                  />
+                  <span>каждый год</span>
+                </label>
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn btn--ghost btn--block"
+            onClick={() => {
+              selectionChanged();
+              setDates((list) => [...list, { id: genId(), title: '', date: '', yearly: true }]);
+            }}
+          >
+            + Добавить дату
+          </button>
+        </div>
       </div>
 
       <div className="field">

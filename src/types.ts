@@ -543,8 +543,19 @@ export interface Person {
   description?: string;
   tags: string[];
   favorite: boolean;
+  /** Important dates besides the birthday (v2.176): acquaintance, a relative's birthday… */
+  dates?: PersonDate[];
   createdAt: number;
   updatedAt: number;
+}
+
+export interface PersonDate {
+  id: string;
+  title: string;
+  /** ISO yyyy-mm-dd. For a yearly date the year is when it started. */
+  date: string;
+  /** Repeat every year (anniversary) or once. */
+  yearly: boolean;
 }
 
 export interface Preference {

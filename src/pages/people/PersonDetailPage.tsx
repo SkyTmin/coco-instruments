@@ -32,6 +32,9 @@ import {
   RELATION_LABEL,
   defaultReminderDate,
   nextBirthday,
+  nextPersonDate,
+  personDates,
+  yearsLabel,
   personCategoryEmoji,
   personCategoryLabel,
   personInitials,
@@ -204,6 +207,22 @@ export function PersonDetailPage() {
             {person.birthday && (
               <StatRow label="День рождения" value={formatDate(person.birthday)} />
             )}
+            {personDates(person).map((d) => {
+              const next = nextPersonDate(d);
+              return (
+                <StatRow
+                  key={d.id}
+                  label={d.title}
+                  value={
+                    d.yearly
+                      ? `${formatDate(d.date)} · каждый год${
+                          next ? ` · ${next.days === 0 ? 'сегодня' : relativeDay(next.date)}` : ''
+                        }${next && next.years > 0 ? ` (${yearsLabel(next.years)})` : ''}`
+                      : `${formatDate(d.date)}${next ? ` · ${next.days === 0 ? 'сегодня' : relativeDay(next.date)}` : ''}`
+                  }
+                />
+              );
+            })}
             {person.phone && <StatRow label="Телефон" value={person.phone} />}
             {person.socials && <StatRow label="Telegram / соцсети" value={person.socials} />}
             {person.city && <StatRow label="Город" value={person.city} />}

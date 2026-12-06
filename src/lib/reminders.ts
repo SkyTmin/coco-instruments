@@ -9,7 +9,7 @@ import type {
 import { collectPayments } from '@/lib/finance-calc';
 import { addDays, parseISO, toISO, todayISO } from '@/lib/date';
 import { pluralizeRu } from '@/lib/format';
-import { nextBirthday } from '@/lib/people';
+import { nextBirthday, nextPersonDate, personDateTitle, personDates } from '@/lib/people';
 
 export interface ReminderItem {
   key: string;
@@ -129,7 +129,7 @@ export interface PeopleReminderInput {
 }
 
 /**
- * People reminders: birthdays (each chosen lead), open promises on their
+ * People reminders: birthdays and important dates (each chosen lead), open promises on their
  * `reminderDate`, and open promises without one on their `dueDate`.
  * Sent at the same time of day as payment reminders.
  */
@@ -172,6 +172,33 @@ export function buildPeopleReminders(
           fireAt: fireAtFor(date, lead, prefs.hour, prefs.minute),
           msg: `${whenRu(lead)} день рождения: ${name} (${dayMonth(date)})`,
         });
+      }
+    }
+  }
+
+  // Important dates (v2.176): same leads as birthdays.
+  for (const person of input.people) {
+    const name = person.name.trim() || 'без имени';
+    for (const d of personDates(person)) {
+      const first = nextPersonDate(d, today);
+      if (!first) continue;
+      const occ = [first];
+      if (d.yearly) {
+        const again = parseISO(first.date);
+        const next = again ? nextPersonDate(d, addDays(again, 1)) : null;
+        if (next) occ.push(next);
+      }
+      for (const o of occ) {
+        for (const lead of leads) {
+          push({
+            key: `pdate:${person.id}:${d.id}:${o.date}:l${lead}`,
+            name,
+            amount: 0,
+            dueDate: o.date,
+            fireAt: fireAtFor(o.date, lead, prefs.hour, prefs.minute),
+            msg: `${whenRu(lead)}: ${personDateTitle(d, o.years)} — ${name} (${dayMonth(o.date)})`,
+          });
+        }
       }
     }
   }

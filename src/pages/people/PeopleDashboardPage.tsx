@@ -41,6 +41,7 @@ const FILTERS: Array<{ id: PeopleFilter; label: string }> = [
 
 function eventKindLabel(kind: string): string {
   if (kind === 'birthday') return 'День рождения';
+  if (kind === 'date') return 'Важная дата';
   if (kind === 'promise') return 'Обещание';
   if (kind === 'gift') return 'Подарок';
   return 'Встреча';

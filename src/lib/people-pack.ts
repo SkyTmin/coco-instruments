@@ -179,6 +179,7 @@ const FIELD_LABEL: Record<string, string> = {
   relationType: 'Связь',
   body: 'Текст',
   avatar: 'Фото',
+  dates: 'Важные даты',
 };
 
 const VALUE_LABEL: Record<string, Record<string, string>> = {

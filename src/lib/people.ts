@@ -5,6 +5,7 @@ import type {
   Person,
   PersonCategory,
   PersonCloseness,
+  PersonDate,
   PersonPromise,
   PersonRelationType,
   PreferenceType,
@@ -126,11 +127,53 @@ export function nextBirthday(person: Person, from = new Date()) {
   return { date: toISO(next), days, label: days === 0 ? 'сегодня' : relativeDay(toISO(next)) };
 }
 
+/** Valid important dates of a person (old saves have none). */
+export function personDates(person: Person): PersonDate[] {
+  return (person.dates ?? []).filter(
+    (d) => !!d && typeof d.title === 'string' && d.title.trim() && !!parseISO(d.date ?? ''),
+  );
+}
+
+/**
+ * Next occurrence of an important date from `from` (today counts). Yearly —
+ * this or next year (29 Feb → 1 Mar in other years, like birthdays); one-time —
+ * the date itself, null once it has passed. `years` — how many years it turns.
+ */
+export function nextPersonDate(d: PersonDate, from = new Date()) {
+  const base = parseISO(d.date);
+  if (!base) return null;
+  const today = new Date(from);
+  today.setHours(0, 0, 0, 0);
+  let next: Date;
+  if (d.yearly) {
+    next = new Date(today.getFullYear(), base.getMonth(), base.getDate());
+    if (next < today) next = new Date(today.getFullYear() + 1, base.getMonth(), base.getDate());
+  } else {
+    next = base;
+    next.setHours(0, 0, 0, 0);
+    if (next < today) return null;
+  }
+  const days = Math.round((next.getTime() - today.getTime()) / 86400000);
+  const years = d.yearly ? next.getFullYear() - base.getFullYear() : 0;
+  return { date: toISO(next), days, years };
+}
+
+/** «5 лет» */
+export function yearsLabel(n: number): string {
+  return `${n} ${pluralizeRu(n, ['год', 'года', 'лет'])}`;
+}
+
+/** «День знакомства · 5 лет» for yearly dates with a known start year. */
+export function personDateTitle(d: PersonDate, years: number): string {
+  const title = d.title.trim();
+  return d.yearly && years > 0 ? `${title} · ${yearsLabel(years)}` : title;
+}
+
 export interface PeopleUpcomingEvent {
   id: string;
   personId: string;
   personName: string;
-  kind: 'birthday' | 'promise' | 'gift' | 'meet';
+  kind: 'birthday' | 'date' | 'promise' | 'gift' | 'meet';
   title: string;
   date: string;
   days: number;
@@ -167,6 +210,19 @@ export function peopleUpcomingEvents(input: {
         title: `День рождения у ${person.name}`,
         date: birthday.date,
         days: birthday.days,
+      });
+    }
+    for (const d of personDates(person)) {
+      const next = nextPersonDate(d);
+      if (!next || next.days > withinDays) continue;
+      events.push({
+        id: `date:${person.id}:${d.id}:${next.date}`,
+        personId: person.id,
+        personName: person.name,
+        kind: 'date',
+        title: personDateTitle(d, next.years),
+        date: next.date,
+        days: next.days,
       });
     }
   }
