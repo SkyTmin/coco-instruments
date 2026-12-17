@@ -6,11 +6,9 @@ import { useFinanceStore, type TransactionDraft } from '@/store';
 import { categoriesFor } from '@/lib/categories';
 import { todayISO } from '@/lib/date';
 import { notifySuccess, selectionChanged } from '@/lib/haptics';
+import { parseAmount } from '@/lib/format';
 
-function num(s: string): number {
-  const n = parseFloat(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
-}
+const num = parseAmount;
 
 export function TransactionFormPage() {
   const navigate = useNavigate();

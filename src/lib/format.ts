@@ -105,3 +105,17 @@ export function intervalShort(count: number, unit: IntervalUnit): string {
   }
   return `${count} ${short[unit]}`;
 }
+
+/**
+ * A typed or pasted amount → number (0 when unreadable). Spaces of any kind between thousands
+ * («1 500», «1 500») and a trailing «₽»/«руб» are dropped, a comma is the decimal mark («1,5»).
+ * Plain parseFloat stopped at the first space: «1 500» became 1 (v2.187).
+ */
+export function parseAmount(s: string): number {
+  const clean = String(s ?? '')
+    .replace(/[\s\u00a0\u202f\u2009]/g, '')
+    .replace(/(₽|руб\.?|р\.?)$/i, '')
+    .replace(',', '.');
+  const n = parseFloat(clean);
+  return Number.isFinite(n) ? n : 0;
+}

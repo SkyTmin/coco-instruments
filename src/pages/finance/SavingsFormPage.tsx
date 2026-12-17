@@ -3,11 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Screen } from '@/components/ui';
 import { useFinanceStore } from '@/store';
 import { notifySuccess } from '@/lib/haptics';
+import { parseAmount } from '@/lib/format';
 
-function num(s: string): number {
-  const n = parseFloat(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
-}
+const num = parseAmount;
 
 export function SavingsFormPage() {
   const navigate = useNavigate();

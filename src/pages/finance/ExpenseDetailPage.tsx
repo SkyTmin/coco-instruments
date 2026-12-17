@@ -15,15 +15,12 @@ import { useFinanceStore } from '@/store';
 import { computeObligation } from '@/lib/finance-calc';
 import type { Payment } from '@/types';
 import { todayISO } from '@/lib/date';
-import { formatDate, formatRUB, monthsLabel } from '@/lib/format';
+import { formatDate, formatRUB, monthsLabel, parseAmount } from '@/lib/format';
 import { burstConfetti } from '@/lib/confetti';
 import { notifySuccess, notifyWarning, tapLight } from '@/lib/haptics';
 import { showUndo } from '@/components/UndoBar';
 
-function num(s: string): number {
-  const n = parseFloat(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
-}
+const num = parseAmount;
 
 function PaymentSheet({
   payment,

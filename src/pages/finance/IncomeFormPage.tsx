@@ -7,7 +7,7 @@ import { SHIFT_PRESETS, VAHTA_PRESETS, monthlyIncome, nextIncome } from '@/lib/i
 import { BUILTIN_TEMPLATES, computePayslip } from '@/lib/salary';
 import { recognizePayslipPdf } from '@/lib/payslip-import';
 import { todayISO } from '@/lib/date';
-import { formatDate, formatRUB } from '@/lib/format';
+import { formatDate, formatRUB, parseAmount } from '@/lib/format';
 import { notifySuccess, notifyWarning, selectionChanged } from '@/lib/haptics';
 
 const SCHEMES: { value: IncomeScheme; label: string; hint: string }[] = [
@@ -33,10 +33,7 @@ const UNITS: { value: IntervalUnit; label: string }[] = [
 /** Schemes that use the full salary constructor (payslip engine). */
 const USES_SALARY = (s: IncomeScheme) => s === 'salary' || s === 'vahta' || s === 'shift';
 
-function num(s: string): number {
-  const n = parseFloat(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
-}
+const num = parseAmount;
 
 const defaultConfig = (scheme: IncomeScheme): SalaryConfig => ({
   rateMode: scheme === 'shift' ? 'hourly' : scheme === 'vahta' ? 'daily' : 'monthly',

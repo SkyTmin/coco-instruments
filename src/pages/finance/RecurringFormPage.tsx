@@ -5,7 +5,7 @@ import type { IntervalUnit } from '@/types';
 import { useFinanceStore, type RecurringDraft } from '@/store';
 import { computeRecurring, monthlyEquivalent } from '@/lib/finance-calc';
 import { todayISO } from '@/lib/date';
-import { formatDate, formatRUB, intervalLabel } from '@/lib/format';
+import { formatDate, formatRUB, intervalLabel, parseAmount } from '@/lib/format';
 import { notifySuccess, selectionChanged } from '@/lib/haptics';
 
 const UNITS: { value: IntervalUnit; label: string }[] = [
@@ -15,10 +15,7 @@ const UNITS: { value: IntervalUnit; label: string }[] = [
   { value: 'year', label: 'Год' },
 ];
 
-function num(s: string): number {
-  const n = parseFloat(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
-}
+const num = parseAmount;
 
 export function RecurringFormPage() {
   const navigate = useNavigate();

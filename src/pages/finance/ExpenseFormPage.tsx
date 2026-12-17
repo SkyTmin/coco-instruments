@@ -5,7 +5,7 @@ import type { ExpenseType, Obligation } from '@/types';
 import { useFinanceStore, type ObligationDraft } from '@/store';
 import { computeObligation } from '@/lib/finance-calc';
 import { parseISO, todayISO } from '@/lib/date';
-import { formatDate, formatRUB } from '@/lib/format';
+import { formatDate, formatRUB, parseAmount } from '@/lib/format';
 import { notifySuccess, selectionChanged } from '@/lib/haptics';
 
 const TYPES: { value: ExpenseType; label: string }[] = [
@@ -22,10 +22,7 @@ const INST_MODES: { value: InstMode; label: string }[] = [
   { value: 'body', label: 'Тело' },
 ];
 
-function num(s: string): number {
-  const n = parseFloat(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
-}
+const num = parseAmount;
 
 export function ExpenseFormPage() {
   const navigate = useNavigate();

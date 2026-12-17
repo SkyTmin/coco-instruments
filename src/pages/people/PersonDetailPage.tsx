@@ -23,7 +23,7 @@ import type {
   PreferenceType,
 } from '@/types';
 import { todayISO } from '@/lib/date';
-import { formatDate, formatRUB, relativeDay } from '@/lib/format';
+import { formatDate, formatRUB, parseAmount, relativeDay } from '@/lib/format';
 import { attachmentHref } from '@/lib/images';
 import {
   CLOSENESS_LABEL,
@@ -601,7 +601,7 @@ function PersonActionSheet({
         personId: person.id,
         title: cleanTitle,
         status: status as GiftStatus,
-        price: price ? Number(price) : undefined,
+        price: price && parseAmount(price) > 0 ? parseAmount(price) : undefined,
         date: date || undefined,
         reaction: reaction.trim() || undefined,
         note: note.trim() || undefined,

@@ -12,14 +12,11 @@ import { IconPencil, IconTrash } from '@/components/icons';
 import { SavingsDonut } from '@/charts';
 import { useFinanceStore } from '@/store';
 import { computeSavings } from '@/lib/finance-calc';
-import { formatDate, formatRUB } from '@/lib/format';
+import { formatDate, formatRUB, parseAmount } from '@/lib/format';
 import { burstConfetti } from '@/lib/confetti';
 import { notifySuccess, notifyWarning, tapLight } from '@/lib/haptics';
 
-function num(s: string): number {
-  const n = parseFloat(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
-}
+const num = parseAmount;
 
 function TopUpSheet({
   current,

@@ -6,6 +6,7 @@ import { useFinanceStore, type WishDraft } from '@/store';
 import type { Attachment, WishStatus } from '@/types';
 import { WISH_STATUSES } from '@/lib/clothing';
 import { notifySuccess, notifyWarning } from '@/lib/haptics';
+import { parseAmount } from '@/lib/format';
 
 export function WishFormPage() {
   const navigate = useNavigate();
@@ -35,7 +36,7 @@ export function WishFormPage() {
   const submit = () => {
     if (photoBusy) return; // the photo is still uploading — saving now would drop it
     if (!valid) return;
-    const p = parseFloat(price.replace(',', '.'));
+    const p = parseAmount(price);
     const draft: WishDraft = {
       name: name.trim(),
       photo,

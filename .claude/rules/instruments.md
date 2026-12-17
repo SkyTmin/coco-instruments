@@ -42,3 +42,6 @@ paths:
   on unmount (`flushTitle`, reads the store, skips deleted/empty/unchanged), besides `onBlur`.
   Chromium blurs a removed input, so «Назад» already saved there; the gap was closing the Mini
   App mid-typing (no blur, no unmount) and WebKit. Checked with Playwright (hash change).
+- **Amounts with spaces (v2.187)** — `parseAmount` in `lib/format.ts` (any space kind, «₽/руб»
+  suffix, comma decimal) replaces the seven copies of `num()` in finance pages, the wish price and
+  the gift price (`Number('1 500')` was NaN). Test `format.test.ts`.
