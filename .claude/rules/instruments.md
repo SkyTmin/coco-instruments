@@ -59,3 +59,10 @@ paths:
   year, month 13, day 0) gives `null` instead of rolling into the next month. Browser date
   inputs never produce such strings; they could come from imported files. Callers already treat
   `null` as «no date». Test `date.test.ts`.
+- **Focused field stays above the keyboard (v2.191)** — `lib/keyboard-scroll.ts`
+  `installKeyboardScroll()` (App, `NavigationController`): on `focusin` of a field that opens a
+  keyboard (`opensKeyboard`: text-like inputs, textarea, contenteditable — not date/time/checkbox),
+  for 1.2 s, at 400 ms and on every `visualViewport` resize, if the field is outside the visible
+  part (`hiddenByKeyboard`, 12 px margin) → `scrollIntoView({block:'center'})`. Fields that
+  follow the keyboard themselves opt out with `data-own-keyboard` (chat composer). Stand: expense
+  form, viewport 844 → 420 after focus, field moved from 525 to 186. Not checked on a phone.

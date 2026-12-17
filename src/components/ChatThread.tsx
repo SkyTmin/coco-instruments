@@ -1089,6 +1089,7 @@ export function ChatThread({
           </button>
           <textarea
             ref={textRef}
+            data-own-keyboard
             className="chat-text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

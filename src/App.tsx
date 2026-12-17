@@ -35,6 +35,7 @@ import { SessionCard } from '@/components/SessionCard';
 import { SyncIndicator } from '@/components/SyncIndicator';
 import { CreativeHost } from '@/components/CreativePanel';
 import { ToastHost } from '@/components/Toast';
+import { installKeyboardScroll } from '@/lib/keyboard-scroll';
 import { FISHING_ON, FOREST_ON } from '@/lib/features';
 
 // Per-section route chunks — keep the initial bundle small; pages load on demand.
@@ -267,6 +268,9 @@ function SectionBoundary() {
 function NavigationController() {
   const location = useLocation();
   const navigate = useNavigate();
+
+  // Keep the focused field above the on-screen keyboard (v2.191).
+  useEffect(() => installKeyboardScroll(), []);
 
   useEffect(() => {
     try {
