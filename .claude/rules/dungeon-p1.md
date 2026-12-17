@@ -1,9 +1,9 @@
 ---
 paths:
-  - "src/lib/dungeon*.ts"
-  - "src/components/Dungeon*.tsx"
-  - "src/pages/DungeonPage.tsx"
-  - "scripts/dungeon-mapgen.py"
+  - 'src/lib/dungeon*.ts'
+  - 'src/components/Dungeon*.tsx'
+  - 'src/pages/DungeonPage.tsx'
+  - 'scripts/dungeon-mapgen.py'
 ---
 
 <!-- Working summary (v2.103). History of stage П1 and edits v2.59–v2.66 with measurements —
@@ -180,3 +180,24 @@ entry — «Клеть» in the yard from rank F. Files: rules `lib/dungeon.ts`,
 v2.58 stage П1 (Устье and Откатка); v2.59 jitter, dash, slot sack, inventory, reforge
 conditions; v2.60 Ninja Adventure sprites, exploration, upgrading below; v2.61 0x72 tiles,
 maps 64 wide, chunks in `Px`, rats by code; v2.66 constant prices, lair door.
+
+## Pad layout and camera zoom (v2.192)
+
+Owner: «управление героем в подземелье — кнопки съехали; на ПК всё очень близко, на телефоне
+нравится».
+
+- **Pad fell into a heap**: `.gx-round` / `.gx-btn` in `components/gx-px.css` (imported by
+  `gx.tsx`, so AFTER `game-ui.css` from `main.tsx`) set `position: relative` and
+  `--gx-size: 56px` at one-class specificity — a plain `.dgx-atk {…}` lost. Attack, dash, spin,
+  eat and «use» stood in a row in the middle of the screen (dash under the left thumb, inside
+  the stick zone), all 56 px. Rules now carry one more class: `.dgx-pad > :is(*, .gx-round)`,
+  `.dgx-pad > .dgx-atk|dash|spin|eat|use`, `.gx-round.dgx-pause|dgx-bag|dgmine__out`. Same trap
+  for any game-ui.css rule that sizes/places a kit button: `.pmx-top__btn`, `.pmx-item`,
+  `.hub-pad__map` still lose their `--gx-size` (owner did not complain — not touched).
+- **Zoom by the short side**: `dungeonScale(w, h)` (`lib/dungeon-camera.ts`) =
+  `max(1, min(floor(w/150), floor(h/160)))` device px per art px; was `floor(w/150)`. Portrait
+  phones unchanged (1170 × 2532 → 7); 1920 × 1080 shows 320 × 180 art px (was 160 × 90 at 12),
+  phone landscape 362 × 167 (was 158 × 73). Test `dungeon-scale.test.ts`. Walking by drag and
+  WASD checked on the stand at 390 × 844 and 1920 × 1080. HUD and pad stay phone-sized on a
+  desktop (bars stretch across the width) — not changed. Not checked on a phone / Telegram
+  Desktop.

@@ -9,6 +9,7 @@
 // и герой по глубине → частицы и следы ударов → свет → растяжка → цифры.
 // Анимируем только то, что в канве: DOM страницы этот цикл не трогает.
 
+import { dungeonScale } from './dungeon-camera';
 import { t as tr } from '@/i18n/core';
 import { areaOf, MOBS, stackOf } from './dungeon';
 import type { AreaId, Gear, MobId } from './dungeon';
@@ -357,14 +358,14 @@ export class DungeonRenderer {
     this.lctx = this.light.getContext('2d')!;
   }
 
-  /** Подогнать под размер экрана: множитель целый, игровой кадр ~160 пикселей в ширину. */
+  /** Подогнать под размер экрана: множитель целый, по короткой стороне ~150–160 пикселей. */
   resize(cssW: number, cssH: number, dpr: number): void {
     this.dpr = Math.min(3, Math.max(1, dpr));
     const w = Math.max(1, Math.round(cssW * this.dpr));
     const h = Math.max(1, Math.round(cssH * this.dpr));
     this.view.width = w;
     this.view.height = h;
-    this.scale = Math.max(1, Math.floor(w / 150));
+    this.scale = dungeonScale(w, h);
     this.gw = w / this.scale;
     this.gh = h / this.scale;
     this.light.width = Math.ceil(this.gw) + 2;

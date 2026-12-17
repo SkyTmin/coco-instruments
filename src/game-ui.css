@@ -273,7 +273,7 @@
   align-items: flex-start;
   gap: 8px;
 }
-.dgx-pause {
+.gx-round.dgx-pause {
   --gx-size: 40px;
   flex: none;
 }
@@ -344,7 +344,7 @@
   font-weight: 800;
   color: var(--gx-paper);
 }
-.dgx-bag {
+.gx-round.dgx-bag {
   --gx-size: 54px;
   flex: none;
 }
@@ -512,11 +512,14 @@
   height: 250px;
   pointer-events: none;
 }
-.dgx-pad > * {
+/* `.gx-round`/`.gx-btn` (gx-px.css, loaded later) set `position: relative` and `--gx-size: 56px`
+   at the same specificity — a plain `.dgx-atk` lost and the pad fell into a heap (v2.192).
+   Every rule below that sizes or places a kit button carries one more class. */
+.dgx-pad > :is(*, .gx-round) {
   position: absolute;
   pointer-events: auto;
 }
-.dgx-atk {
+.dgx-pad > .dgx-atk {
   --gx-size: 92px;
   right: 0;
   bottom: 0;
@@ -526,12 +529,12 @@
   height: 60%;
   color: var(--gx-wood-d);
 }
-.dgx-dash {
+.dgx-pad > .dgx-dash {
   --gx-size: 62px;
   right: 104px;
   bottom: 2px;
 }
-.dgx-spin {
+.dgx-pad > .dgx-spin {
   --gx-size: 62px;
   right: 12px;
   bottom: 106px;
@@ -565,12 +568,12 @@
     opacity: 0.35;
   }
 }
-.dgx-eat {
+.dgx-pad > .dgx-eat {
   --gx-size: 52px;
   right: 110px;
   bottom: 84px;
 }
-.dgx-use {
+.dgx-pad > .dgx-use {
   right: 0;
   bottom: 186px;
   white-space: nowrap;
@@ -2925,7 +2928,7 @@
 }
 
 /* Шахта в подземелье (components/DungeonMine.tsx). */
-.dgmine__out {
+.gx-round.dgmine__out {
   --gx-size: 42px;
   flex: none;
 }
