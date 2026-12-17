@@ -177,6 +177,67 @@ function twiceMonthly(
   return out.filter((e) => e.date >= fromISO && e.date <= untilISO);
 }
 
+/** Worked days of a month by the on/off cycle that starts at `startDate` (none before it). */
+export function cycleWorkedDays(src: IncomeSource, year: number, month0: number): number {
+  const start = parseISO(src.startDate);
+  const on = src.onDays || 0;
+  const cycle = on + (src.offDays || 0);
+  if (!start || on <= 0 || cycle <= 0) return 0;
+  const startDay = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate()) / 86400000;
+  let worked = 0;
+  const n = daysInMonth(year, month0 + 1);
+  for (let d = 1; d <= n; d++) {
+    const k = Date.UTC(year, month0, d) / 86400000 - startDay;
+    if (k >= 0 && k % cycle < on) worked++;
+  }
+  return worked;
+}
+
+/**
+ * Вахта/смены without the salary constructor, by the calendar (v2.188): a month earns
+ * estimate × its worked days ÷ average worked days, so an off-month earns nothing instead of
+ * half a month every month. Аванс of month M on `advanceDay` of M; the rest of M on `salaryDay`
+ * of M+1 (ТК ст.136).
+ */
+function cyclePayouts(
+  src: IncomeSource,
+  estimate: number,
+  fromISO: string,
+  untilISO: string,
+): IncomeEvent[] {
+  const avgWorked = AVG_DAYS_PER_MONTH * onFraction(src);
+  if (avgWorked <= 0) return [];
+  const pct = Math.min(90, Math.max(10, src.advancePercent ?? DEFAULT_ADVANCE_PERCENT));
+  const advanceDay = src.advanceDay || 25;
+  const salaryDay = src.salaryDay || 10;
+  const from = parseISO(fromISO);
+  if (!from) return [];
+  const out: IncomeEvent[] = [];
+  // Start a month early: its remainder is paid inside the range.
+  const before = toISO(addMonths(new Date(from.getFullYear(), from.getMonth(), 1), -1, 1));
+  eachMonth(before, untilISO, (y, m0) => {
+    const earned = rub((estimate * cycleWorkedDays(src, y, m0)) / avgWorked);
+    if (earned <= 0) return;
+    const advance = rub(earned * (pct / 100));
+    const next = addMonths(new Date(y, m0, 1), 1, 1);
+    out.push({
+      date: dayInMonth(y, m0, advanceDay),
+      amount: advance,
+      kind: 'advance',
+      sourceId: src.id,
+      name: src.name,
+    });
+    out.push({
+      date: dayInMonth(next.getFullYear(), next.getMonth(), salaryDay),
+      amount: earned - advance,
+      kind: 'salary',
+      sourceId: src.id,
+      name: src.name,
+    });
+  });
+  return out.filter((e) => e.date >= fromISO && e.date <= untilISO);
+}
+
 /**
  * All expected income payouts of a source within [fromISO, untilISO], sorted by
  * date. Paused sources yield nothing.
@@ -214,9 +275,13 @@ export function incomeOccurrences(
         });
       });
       events = out.filter((e) => e.date >= fromISO && e.date <= untilISO);
+    } else if (src.scheme === 'vahta' || src.scheme === 'shift') {
+      events = cyclePayouts(src, monthlyIncome(src), fromISO, untilISO);
     } else {
       events = twiceMonthly(src, monthlyIncome(src), fromISO, untilISO);
     }
+    // No pay before the job starts (v2.188).
+    if (src.startDate) events = events.filter((e) => e.date >= src.startDate);
   } else if (src.scheme === 'recurring') {
     const pseudo = {
       startDate: src.startDate,

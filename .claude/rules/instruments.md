@@ -45,3 +45,9 @@ paths:
 - **Amounts with spaces (v2.187)** — `parseAmount` in `lib/format.ts` (any space kind, «₽/руб»
   suffix, comma decimal) replaces the seven copies of `num()` in finance pages, the wish price and
   the gift price (`Number('1 500')` was NaN). Test `format.test.ts`.
+- **Вахта/смены by the calendar; nothing before the start (v2.188)** — `incomeOccurrences` for
+  vahta/shift WITHOUT the salary constructor uses `cyclePayouts`: month M earns estimate ×
+  `cycleWorkedDays(M)` ÷ average worked days (cycle anchored at `startDate`, no days before it);
+  advance of M on `advanceDay` of M, the rest on `salaryDay` of M+1. `monthlyIncome` stays the
+  average. All salary/vahta/shift payouts before `startDate` are dropped (callers only look
+  forward). Form label for vahta/shift start: «Первый день вахты / Первая смена». Tests «v2.188».

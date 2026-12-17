@@ -528,7 +528,13 @@ export function IncomeFormPage() {
 
       <div className="field">
         <label className="field__label">
-          {scheme === 'oneoff' ? 'Дата выплаты' : 'Начало / привязка графика'}
+          {scheme === 'oneoff'
+            ? 'Дата выплаты'
+            : scheme === 'vahta'
+              ? 'Первый день вахты (от него считается график)'
+              : scheme === 'shift'
+                ? 'Первая смена (от неё считается график)'
+                : 'Начало / привязка графика'}
         </label>
         <input
           className="input"

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { IncomeSource } from '@/types';
 import {
+  cycleWorkedDays,
   incomeOccurrences,
   monthlyIncome,
   nextIncome,
@@ -127,5 +128,46 @@ describe('monthlyIncome & nextIncome', () => {
     const src = base({ scheme: 'salary', monthlyNet: 80000, advanceDay: 25, salaryDay: 10 });
     const next = nextIncome(src, '2026-07-12');
     expect(next?.date).toBe('2026-07-25');
+  });
+});
+
+describe('v2.188: вахта by the calendar, nothing before the start', () => {
+  // 30/30 from 1 March 2026, 4000 ₽/day, no coefficients.
+  const vahta = base({
+    scheme: 'vahta',
+    dayRate: 4000,
+    onDays: 30,
+    offDays: 30,
+    startDate: '2026-03-01',
+    advancePercent: 40,
+    advanceDay: 25,
+    salaryDay: 10,
+  });
+
+  it('worked days follow the cycle from the start date', () => {
+    expect(cycleWorkedDays(vahta, 2026, 1)).toBe(0); // February — before the start
+    expect(cycleWorkedDays(vahta, 2026, 2)).toBe(30); // 1–30 March
+    expect(cycleWorkedDays(vahta, 2026, 3)).toBe(1); // 31 Mar – 29 Apr off, 30 Apr on
+    expect(cycleWorkedDays(vahta, 2026, 4)).toBe(29); // 30 Apr – 29 May on → 29 in May
+  });
+
+  it('pay comes in blocks: nothing before the start, month by its own worked days', () => {
+    const ev = incomeOccurrences(vahta, '2026-01-01', '2026-07-31');
+    expect(ev.every((e) => e.date >= '2026-03-01')).toBe(true);
+    const at = (d: string) => ev.filter((e) => e.date === d).map((e) => e.amount);
+    // March: 30 days × 4000 = 120 000 → 40 % on 25 March, the rest on 10 April.
+    expect(at('2026-03-25')).toEqual([48000]);
+    expect(at('2026-04-10')).toEqual([72000]);
+    // April has one worked day (30 April): a small advance, not half a month.
+    expect(at('2026-04-25')).toEqual([1600]);
+    // June: off 30 May – 28 June, on from 29 June → an advance for two days only.
+    expect(at('2026-06-25')).toEqual([3200]);
+    expect(at('2026-06-10')).toEqual([116000 - 46400]);
+  });
+
+  it('salary scheme: no payouts before the start date', () => {
+    const src = base({ scheme: 'salary', monthlyNet: 60000, startDate: '2026-05-15' });
+    const ev = incomeOccurrences(src, '2026-04-01', '2026-06-30');
+    expect(ev.map((e) => e.date)).toEqual(['2026-05-25', '2026-06-10', '2026-06-25']);
   });
 });
