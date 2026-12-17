@@ -20738,3 +20738,25 @@ input[type='datetime-local'] {
 .mcbtn--warn {
   background: #8a3a2a;
 }
+
+/* v2.189: small round controls keep their look but get a ~44 px invisible hit area
+   (Apple/Material minimum) — they were 26–28 px, hard to hit with a thumb. */
+.compose-piece__del::before,
+.sticker__del::before,
+.sticker__handle::before,
+.notes-search__clear::before,
+.people-pref button::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+.notes-search__clear::before {
+  inset: -8px;
+}
+.people-pref button {
+  position: relative;
+}
+.people-pref button::before {
+  inset: -12px -10px;
+}

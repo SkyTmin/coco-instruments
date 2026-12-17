@@ -51,3 +51,7 @@ paths:
   advance of M on `advanceDay` of M, the rest on `salaryDay` of M+1. `monthlyIncome` stays the
   average. All salary/vahta/shift payouts before `startDate` are dropped (callers only look
   forward). Form label for vahta/shift start: «Первый день вахты / Первая смена». Tests «v2.188».
+- **Bigger hit areas (v2.189)** — `.compose-piece__del`, `.sticker__del`, `.sticker__handle`,
+  `.notes-search__clear`, `.people-pref button` keep their 26–28 px look; a transparent
+  `::before` (inset −8…−12 px) makes the tap target ~44 px. Checked with `elementFromPoint`
+  ±18 px around the search clear button.
