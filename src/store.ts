@@ -1420,7 +1420,8 @@ interface FinanceState {
   clearFitting: () => void;
 
   addInspiration: (photos: Attachment[]) => void;
-  removeInspiration: (id: string) => void;
+  /** Returns «undo» (v2.185). */
+  removeInspiration: (id: string) => () => void;
 
   addWish: (draft: WishDraft) => WishItem;
   updateWish: (id: string, patch: Partial<WishItem>) => void;
@@ -3173,9 +3174,14 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   removeInspiration: (id) => {
-    const inspiration = get().inspiration.filter((i) => i.id !== id);
-    set({ inspiration });
-    persistInspiration(inspiration);
+    const t = takeOut(get().inspiration, (i) => i.id === id);
+    set({ inspiration: t.kept });
+    persistInspiration(t.kept);
+    return () => {
+      const inspiration = putBack(get().inspiration, t.removed);
+      set({ inspiration });
+      persistInspiration(inspiration);
+    };
   },
 
   addWish: (draft) => {

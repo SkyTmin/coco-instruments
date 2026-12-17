@@ -88,4 +88,18 @@ describe('отмена удаления в сторе (v2.178)', () => {
     undo();
     expect(useFinanceStore.getState().notes.find((n) => n.id === a.id)?.listId).toBe(list.id);
   });
+
+  it('v2.185: фото вдохновения возвращается на своё место', () => {
+    const st = useFinanceStore.getState();
+    st.addInspiration([
+      { id: 'p1', name: '1.jpg', type: 'image/jpeg', size: 1, url: '/uploads/1.jpg' },
+      { id: 'p2', name: '2.jpg', type: 'image/jpeg', size: 1, url: '/uploads/2.jpg' },
+    ] as never);
+    const before = JSON.stringify(useFinanceStore.getState().inspiration);
+    const target = useFinanceStore.getState().inspiration[1];
+    const undo = useFinanceStore.getState().removeInspiration(target.id);
+    expect(useFinanceStore.getState().inspiration.some((i) => i.id === target.id)).toBe(false);
+    undo();
+    expect(JSON.stringify(useFinanceStore.getState().inspiration)).toBe(before);
+  });
 });

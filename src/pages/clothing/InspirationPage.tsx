@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 import { EmptyState, Fab, Screen } from '@/components/ui';
 import { IconTrash } from '@/components/icons';
 import { Photo } from '@/components/Photo';
+import { showUndo } from '@/components/UndoBar';
 import { useFinanceStore } from '@/store';
 import { attachmentHref, fileToAttachment } from '@/lib/images';
 import { useCrop } from '@/components/CropProvider';
@@ -106,7 +107,7 @@ export function InspirationPage() {
             className="lightbox__del"
             onClick={(e) => {
               e.stopPropagation();
-              removeInspiration(current.id);
+              showUndo(removeInspiration(current.id), 'Фото удалено');
               notifyWarning();
               setView(null);
             }}

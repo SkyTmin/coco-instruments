@@ -35,3 +35,6 @@ paths:
   person links come back). The UI only ever deletes with `deleteNotes = false` (notes are kept,
   «без списка») — the review's «deletes notes without undo» was about the unused branch.
   `NoteListsPage` keeps its confirm and shows «Список удалён · Отменить». Tests in `undo-store.test.ts`.
+- **Inspiration photo delete has undo (v2.185)** — `removeInspiration` returns undo; the lightbox
+  trash shows «Фото удалено · Отменить». The uploaded file is not deleted on remove (only camera
+  shots/sketches call `deleteAttachmentFile`), so undo brings back a working photo.
