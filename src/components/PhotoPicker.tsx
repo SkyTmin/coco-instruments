@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import type { Attachment } from '@/types';
 import { attachmentHref, fileToAttachment, formatBytes, MAX_IMAGE_SOURCE_SIZE } from '@/lib/images';
@@ -12,15 +12,21 @@ export function PhotoPicker({
   photo,
   onChange,
   label = 'Фото',
+  onBusy,
 }: {
   photo?: Attachment;
   onChange: (photo?: Attachment) => void;
   label?: string;
+  /** Upload in progress — the form keeps «Сохранить» off until it ends, else the photo is lost. */
+  onBusy?: (busy: boolean) => void;
 }) {
   const ref = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const cropImages = useCrop();
+  useEffect(() => {
+    onBusy?.(busy);
+  }, [busy, onBusy]);
 
   const process = async (file: File) => {
     setBusy(true);

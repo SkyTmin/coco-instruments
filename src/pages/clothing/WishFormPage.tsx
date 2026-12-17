@@ -22,6 +22,7 @@ export function WishFormPage() {
     linkedOutfitId ? s.getOutfit(linkedOutfitId) : undefined,
   );
 
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [photo, setPhoto] = useState<Attachment | undefined>(existing?.photo);
   const [name, setName] = useState(existing?.name ?? '');
   const [price, setPrice] = useState(existing?.price ? String(existing.price) : '');
@@ -32,6 +33,7 @@ export function WishFormPage() {
 
   const valid = name.trim().length > 0;
   const submit = () => {
+    if (photoBusy) return; // the photo is still uploading — saving now would drop it
     if (!valid) return;
     const p = parseFloat(price.replace(',', '.'));
     const draft: WishDraft = {
@@ -57,7 +59,7 @@ export function WishFormPage() {
         </div>
       )}
 
-      <PhotoPicker photo={photo} onChange={setPhoto} label="Фото (необяз.)" />
+      <PhotoPicker photo={photo} onChange={setPhoto} onBusy={setPhotoBusy} label="Фото (необяз.)" />
 
       <div className="field">
         <label className="field__label">Статус</label>
@@ -113,8 +115,12 @@ export function WishFormPage() {
         />
       </div>
 
-      <button className="btn btn--primary btn--block" disabled={!valid} onClick={submit}>
-        {existing ? 'Сохранить' : 'Добавить'}
+      <button
+        className="btn btn--primary btn--block"
+        disabled={!valid || photoBusy}
+        onClick={submit}
+      >
+        {photoBusy ? 'Фото загружается…' : existing ? 'Сохранить' : 'Добавить'}
       </button>
       {existing && (
         <button

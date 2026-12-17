@@ -16,6 +16,7 @@ export function PersonFormPage() {
   const updatePerson = useFinanceStore((s) => s.updatePerson);
 
   const editing = !!id;
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [avatar, setAvatar] = useState<Attachment | undefined>(existing?.avatar);
   const [name, setName] = useState(existing?.name ?? '');
   const [categories, setCategories] = useState<PersonCategory[]>(
@@ -43,6 +44,7 @@ export function PersonFormPage() {
     );
   };
   const submit = () => {
+    if (photoBusy) return; // the photo is still uploading — saving now would drop it
     if (!valid) return;
     const draft: PersonDraft = {
       name: name.trim(),
@@ -81,7 +83,14 @@ export function PersonFormPage() {
       title={existing ? 'Изменить человека' : 'Новый человек'}
       subtitle={existing ? 'Профиль и важные детали' : 'Быстро: имя, категория, дата'}
     >
-      {existing && <PhotoPicker photo={avatar} onChange={setAvatar} label="Фото / аватар" />}
+      {existing && (
+        <PhotoPicker
+          photo={avatar}
+          onChange={setAvatar}
+          onBusy={setPhotoBusy}
+          label="Фото / аватар"
+        />
+      )}
 
       <div className="field">
         <label className="field__label">Имя</label>
@@ -262,8 +271,12 @@ export function PersonFormPage() {
         </label>
       )}
 
-      <button className="btn btn--primary btn--block" disabled={!valid} onClick={submit}>
-        {existing ? 'Сохранить' : 'Добавить человека'}
+      <button
+        className="btn btn--primary btn--block"
+        disabled={!valid || photoBusy}
+        onClick={submit}
+      >
+        {photoBusy ? 'Фото загружается…' : existing ? 'Сохранить' : 'Добавить человека'}
       </button>
     </Screen>
   );

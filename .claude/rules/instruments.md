@@ -25,3 +25,8 @@ paths:
   from the date's numbers as UTC+3 (`MSK_OFFSET_MS`, Moscow has no DST), and the «today» floor is
   the Moscow day. The UI says «МСК»; before, a phone in another zone fired at local time. Keys
   unchanged (the server's `sent` by key still dedupes). Test «v2.182» passes under any `TZ`.
+- **Save waits for the photo upload (v2.183)** — `PhotoPicker` reports `onBusy`; wardrobe item,
+  outfit, wish and person forms keep the save button off («Фото загружается…») and `submit`
+  returns early while it uploads (pressing save mid-upload stored the record without the photo).
+  Test `photo-busy.test.ts` (jsdom, react-dom root; an effect must not return the callback's
+  value — React calls it as cleanup).

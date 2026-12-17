@@ -14,6 +14,7 @@ export function WardrobeItemFormPage() {
   const addItem = useFinanceStore((s) => s.addItem);
   const updateItem = useFinanceStore((s) => s.updateItem);
 
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [photo, setPhoto] = useState<Attachment | undefined>(existing?.photo);
   const [name, setName] = useState(existing?.name ?? '');
   const [category, setCategory] = useState<ClothingCategory>(existing?.category ?? 'top');
@@ -25,6 +26,7 @@ export function WardrobeItemFormPage() {
 
   const valid = name.trim().length > 0;
   const submit = () => {
+    if (photoBusy) return; // the photo is still uploading — saving now would drop it
     if (!valid) return;
     const draft: WardrobeItemDraft = {
       name: name.trim(),
@@ -44,7 +46,7 @@ export function WardrobeItemFormPage() {
 
   return (
     <Screen title={existing ? 'Изменить вещь' : 'Новая вещь'}>
-      <PhotoPicker photo={photo} onChange={setPhoto} />
+      <PhotoPicker photo={photo} onChange={setPhoto} onBusy={setPhotoBusy} />
 
       <div className="field">
         <label className="field__label">Название</label>
@@ -132,8 +134,12 @@ export function WardrobeItemFormPage() {
         />
       </div>
 
-      <button className="btn btn--primary btn--block" disabled={!valid} onClick={submit}>
-        {existing ? 'Сохранить' : 'Добавить'}
+      <button
+        className="btn btn--primary btn--block"
+        disabled={!valid || photoBusy}
+        onClick={submit}
+      >
+        {photoBusy ? 'Фото загружается…' : existing ? 'Сохранить' : 'Добавить'}
       </button>
     </Screen>
   );
