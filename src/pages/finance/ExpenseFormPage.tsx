@@ -5,7 +5,7 @@ import type { ExpenseType, Obligation } from '@/types';
 import { useFinanceStore, type ObligationDraft } from '@/store';
 import { computeObligation } from '@/lib/finance-calc';
 import { parseISO, todayISO } from '@/lib/date';
-import { formatRUB } from '@/lib/format';
+import { formatDate, formatRUB } from '@/lib/format';
 import { notifySuccess, selectionChanged } from '@/lib/haptics';
 
 const TYPES: { value: ExpenseType; label: string }[] = [
@@ -360,6 +360,12 @@ export function ExpenseFormPage() {
             <span className="stat-row__label">Платёж в месяц</span>
             <span className="stat-row__value">{formatRUB(Math.round(preview.monthlyPayment))}</span>
           </div>
+          {preview.schedule[0] && (
+            <div className="stat-row">
+              <span className="stat-row__label">Первый платёж</span>
+              <span className="stat-row__value">{formatDate(preview.schedule[0].dueDate)}</span>
+            </div>
+          )}
           {preview.derivedInterestRate != null && (
             <div className="stat-row">
               <span className="stat-row__label">Эффективная ставка</span>

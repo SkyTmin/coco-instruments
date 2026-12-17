@@ -13,3 +13,7 @@ paths:
   previous + interval. A «31st» subscription went 31.01 → 28.02 → 28.03 → … forever. Used by
   `nextDueFrom`, `computeRecurring`, `recurringOccurrences` (calendar, reminders, income).
   Nothing is stored — only the computed view changed. Tests «v2.179: …» in `finance-calc.test.ts`.
+- **First credit payment not before the start (v2.180)** — `paymentDueDate`: if the payment day
+  in the start month is before the start date, the whole schedule shifts one month (taken 20.01,
+  paid on the 5th → first 05.02). The form preview shows «Первый платёж». Existing credits with
+  such a start move their schedule (and the last payment) a month later — that is the fix.

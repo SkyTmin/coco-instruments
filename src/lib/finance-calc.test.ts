@@ -13,6 +13,7 @@ import {
   recurringOccurrences,
 } from './finance-calc';
 import type { RecurringPayment } from '@/types';
+import { paymentDueDate } from './date';
 
 function payment(amount: number, isPreliminary = false): Payment {
   return { id: Math.random().toString(36), amount, date: '2020-01-01', isPreliminary };
@@ -296,5 +297,35 @@ describe('v2.179: monthly dates count from the start, not from the previous date
     ]);
     expect(nextDueFrom('2026-05-10', 3, 'day', '2026-01-01')).toBe('2026-05-10');
     expect(nextDueFrom('2026-01-01', 3, 'day', '2026-01-05')).toBe('2026-01-07');
+  });
+});
+
+describe('v2.180: first credit payment is never before the start date', () => {
+  it('taken on the 20th, paid on the 5th → first on the 5th of next month', () => {
+    expect(paymentDueDate('2026-01-20', 5, 1)).toBe('2026-02-05');
+    expect(paymentDueDate('2026-01-20', 5, 12)).toBe('2027-01-05');
+    expect(paymentDueDate('2026-12-20', 5, 1)).toBe('2027-01-05');
+  });
+
+  it('payment day on/after the start day stays in the start month', () => {
+    expect(paymentDueDate('2026-01-05', 5, 1)).toBe('2026-01-05');
+    expect(paymentDueDate('2026-01-05', 20, 1)).toBe('2026-01-20');
+    // 31 in a 30-day month clamps to the 30th, which is the start itself
+    expect(paymentDueDate('2026-04-30', 31, 1)).toBe('2026-04-30');
+    expect(paymentDueDate('2026-04-30', 31, 2)).toBe('2026-05-31');
+  });
+
+  it('the schedule starts on/after the start date', () => {
+    const c = computeObligation(
+      obligation({
+        type: 'installment',
+        principalAmount: 1200,
+        termMonths: 12,
+        paymentDay: 5,
+        startDate: '2026-01-20',
+      }),
+    );
+    expect(c.schedule[0].dueDate).toBe('2026-02-05');
+    expect(c.schedule[11].dueDate).toBe('2027-01-05');
   });
 });

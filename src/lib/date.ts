@@ -52,9 +52,12 @@ export function monthsBetween(fromISO: string, toISODate: string): number {
  */
 export function paymentDueDate(startISO: string, paymentDay: number, k: number): string {
   const start = parseISO(startISO) ?? new Date();
-  // First payment is in the start month; subsequent ones add months.
-  const due = addMonths(start, k - 1, paymentDay);
-  return toISO(due);
+  // First payment is in the start month unless that day has already passed
+  // by the start (taken on the 20th, paid on the 5th → first on 5th of next
+  // month); subsequent ones add months.
+  const first = addMonths(start, 0, paymentDay);
+  const shift = first.getTime() < start.getTime() ? 1 : 0;
+  return toISO(addMonths(start, k - 1 + shift, paymentDay));
 }
 
 /** Add `n` calendar days to a date. */
