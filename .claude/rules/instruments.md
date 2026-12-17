@@ -17,3 +17,7 @@ paths:
   in the start month is before the start date, the whole schedule shifts one month (taken 20.01,
   paid on the 5th → first 05.02). The form preview shows «Первый платёж». Existing credits with
   such a start move their schedule (and the last payment) a month later — that is the fix.
+- **Early payments cover installments (v2.181)** — `collectPayments` (calendar, reminders,
+  home «Сегодня», forecast) walks the schedule with `paidSoFar` (real payments, any date):
+  installment k shows `min(amount, cumulativeScheduled_k − paid)`, skipped below 0.5 ₽.
+  `computeObligation.nextPaymentDate` skips covered installments too. Tests «v2.181: …».

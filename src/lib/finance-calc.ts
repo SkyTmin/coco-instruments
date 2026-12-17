@@ -227,7 +227,9 @@ export function computeObligation(o: Obligation): ObligationComputed {
 
   const nextEntry = schedule.find(
     (e) =>
-      (parseISO(e.dueDate)?.getTime() ?? 0) > (parseISO(today)?.getTime() ?? 0) && remaining > 0,
+      (parseISO(e.dueDate)?.getTime() ?? 0) > (parseISO(today)?.getTime() ?? 0) &&
+      remaining > 0 &&
+      e.cumulativeScheduled - paid >= 0.5, // paid early → not the next one
   );
 
   const derivedInterestRate =
@@ -382,6 +384,7 @@ export interface CalendarPayment {
 /**
  * Collect every scheduled payment (obligations + recurring) that falls within
  * [fromISO, untilISO]. Closed/paused items are skipped; optional listId filter.
+ * Obligation installments already covered by real payments are skipped.
  */
 export function collectPayments(
   fromISO: string,
@@ -396,13 +399,18 @@ export function collectPayments(
   for (const o of expenses) {
     if (o.status === 'closed') continue;
     if (listId && o.listId !== listId) continue;
+    // Money already paid covers installments in order: one paid early is not
+    // due any more, a part-paid one only shows what is left of it.
+    const paid = paidSoFar(o.payments);
     for (const e of computeObligation(o).schedule) {
       const t = parseISO(e.dueDate)?.getTime() ?? -1;
       if (t >= fromT && t <= untilT) {
+        const left = Math.min(e.amount, e.cumulativeScheduled - paid);
+        if (left < 0.5) continue;
         out.push({
           date: e.dueDate,
           name: o.name,
-          amount: e.amount,
+          amount: left,
           kind: 'obligation',
           tag: o.type,
           id: o.id,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Obligation, Payment } from '@/types';
 import {
   annuityPayment,
+  collectPayments,
   computeObligation,
   computeRecurring,
   computeSavings,
@@ -327,5 +328,47 @@ describe('v2.180: first credit payment is never before the start date', () => {
     );
     expect(c.schedule[0].dueDate).toBe('2026-02-05');
     expect(c.schedule[11].dueDate).toBe('2027-01-05');
+  });
+});
+
+describe('v2.181: installments paid early are not due again', () => {
+  const inst = (payments: Payment[]) =>
+    obligation({
+      id: 'i',
+      type: 'installment',
+      principalAmount: 1200,
+      termMonths: 12,
+      paymentDay: 10,
+      startDate: '2026-01-10',
+      payments,
+    });
+  const paidOn = (amount: number, date: string): Payment => ({
+    id: date,
+    amount,
+    date,
+    isPreliminary: false,
+  });
+
+  it('paid on the 3rd for the 10th → no payment on the 10th, next month is due', () => {
+    const o = inst([paidOn(100, '2026-01-10'), paidOn(100, '2026-02-03')]);
+    const list = collectPayments('2026-02-01', '2026-03-31', [o], []);
+    expect(list.map((p) => [p.date, p.amount])).toEqual([['2026-03-10', 100]]);
+  });
+
+  it('a part-paid installment shows only what is left', () => {
+    const o = inst([paidOn(100, '2026-01-10'), paidOn(40, '2026-02-03')]);
+    const list = collectPayments('2026-02-01', '2026-03-31', [o], []);
+    expect(list.map((p) => [p.date, p.amount])).toEqual([
+      ['2026-02-10', 60],
+      ['2026-03-10', 100],
+    ]);
+  });
+
+  it('preliminary payments do not count', () => {
+    const o = inst([
+      paidOn(100, '2026-01-10'),
+      { ...paidOn(100, '2026-02-03'), isPreliminary: true },
+    ]);
+    expect(collectPayments('2026-02-01', '2026-02-28', [o], []).length).toBe(1);
   });
 });
