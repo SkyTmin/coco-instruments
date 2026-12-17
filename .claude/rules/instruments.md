@@ -55,3 +55,7 @@ paths:
   `.notes-search__clear`, `.people-pref button` keep their 26–28 px look; a transparent
   `::before` (inset −8…−12 px) makes the tap target ~44 px. Checked with `elementFromPoint`
   ±18 px around the search clear button.
+- **parseISO is strict (v2.190)** — a day that does not exist («2026-02-31», 29.02 in a common
+  year, month 13, day 0) gives `null` instead of rolling into the next month. Browser date
+  inputs never produce such strings; they could come from imported files. Callers already treat
+  `null` as «no date». Test `date.test.ts`.

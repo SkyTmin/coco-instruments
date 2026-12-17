@@ -13,11 +13,17 @@ export function toISO(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * 'YYYY-MM-DD' → local Date, or null. A day that does not exist («2026-02-31») is rejected
+ * instead of rolling over into the next month (v2.190).
+ */
 export function parseISO(iso: string): Date | null {
   if (!iso) return null;
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return null;
-  return new Date(y, m - 1, d);
+  const date = new Date(y, m - 1, d);
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null;
+  return date;
 }
 
 /** Number of days in a given month (1-based month). */
