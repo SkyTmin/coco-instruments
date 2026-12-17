@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog, Sheet } from '@/components/ui';
 import { ChatThread } from '@/components/ChatThread';
@@ -63,6 +63,24 @@ export function ChatNotePage() {
     setTitle(note.title);
     setListId(note.listId);
   }, [note]);
+
+  // Title is saved as you type (short pause) and when the page closes: a blur does not come when
+  // Telegram's own «Назад» unmounts the page, and the edit was lost (v2.186).
+  const titleRef = useRef(title);
+  titleRef.current = title;
+  const flushTitle = useCallback(() => {
+    const noteId = currentId.current;
+    const t = titleRef.current.trim();
+    if (!noteId || !t || deleted.current) return;
+    const st = useFinanceStore.getState();
+    const cur = st.getNote(noteId);
+    if (cur && cur.title !== t) st.updateNote(noteId, { title: t });
+  }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(flushTitle, 700);
+    return () => window.clearTimeout(timer);
+  }, [title, flushTitle]);
+  useEffect(() => flushTitle, [flushTitle]);
 
   const listById = useMemo(() => new Map(noteLists.map((l) => [l.id, l])), [noteLists]);
   const activeList = listId ? listById.get(listId) : undefined;

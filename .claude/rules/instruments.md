@@ -38,3 +38,7 @@ paths:
 - **Inspiration photo delete has undo (v2.185)** — `removeInspiration` returns undo; the lightbox
   trash shows «Фото удалено · Отменить». The uploaded file is not deleted on remove (only camera
   shots/sketches call `deleteAttachmentFile`), so undo brings back a working photo.
+- **Note title saves as you type (v2.186)** — `ChatNotePage`: 0.7 s after the last keystroke and
+  on unmount (`flushTitle`, reads the store, skips deleted/empty/unchanged), besides `onBlur`.
+  Chromium blurs a removed input, so «Назад» already saved there; the gap was closing the Mini
+  App mid-typing (no blur, no unmount) and WebKit. Checked with Playwright (hash change).
