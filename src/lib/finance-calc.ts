@@ -9,7 +9,15 @@ import type {
   RecurringPayment,
   ScheduleEntry,
 } from '@/types';
-import { addInterval, monthsBetween, parseISO, paymentDueDate, toISO, todayISO } from './date';
+import {
+  addInterval,
+  addMonths,
+  monthsBetween,
+  parseISO,
+  paymentDueDate,
+  toISO,
+  todayISO,
+} from './date';
 
 // ---------------------------------------------------------------------------
 // Pure finance math. No React, no side effects — fully unit-testable.
@@ -282,7 +290,36 @@ export function monthlyEquivalent(amount: number, count: number, unit: IntervalU
   return days > 0 ? amount * (AVG_DAYS_PER_MONTH / days) : 0;
 }
 
-/** First due date on/after `fromISO`, stepping from the anchor by the interval. */
+/**
+ * The k-th occurrence (0-based) of a recurring schedule, counted from the
+ * start date itself — not from the previous occurrence. Stepping from the
+ * previous date made a «31st» payment slide to the 28th after February and
+ * stay there forever.
+ */
+export function nthOccurrence(start: Date, k: number, count: number, unit: IntervalUnit): Date {
+  const step = Math.max(1, count);
+  if (unit === 'month') return addMonths(start, k * step);
+  if (unit === 'year') return addMonths(start, k * step * 12);
+  return addInterval(start, k * step, unit);
+}
+
+/** Index of the first occurrence on/after `from` (0 if the start is not past yet). */
+function firstIndexFrom(start: Date, count: number, unit: IntervalUnit, from: Date): number {
+  if (start.getTime() >= from.getTime()) return 0;
+  const step = Math.max(1, count);
+  const days = (from.getTime() - start.getTime()) / 86_400_000;
+  // Longest possible period → a guess at or below the answer, then walk forward.
+  const longest = { day: 1, week: 7, month: 31, year: 366 }[unit] * step;
+  let k = Math.max(0, Math.floor(days / longest) - 1);
+  let guard = 0;
+  while (nthOccurrence(start, k, count, unit).getTime() < from.getTime() && guard < 5000) {
+    k++;
+    guard++;
+  }
+  return k;
+}
+
+/** First due date on/after `fromISO`, counted from the anchor by the interval. */
 export function nextDueFrom(
   startISO: string,
   count: number,
@@ -290,26 +327,21 @@ export function nextDueFrom(
   fromISO: string,
 ): string {
   const from = parseISO(fromISO) ?? new Date();
-  let d = parseISO(startISO) ?? new Date();
-  let guard = 0;
-  while (d.getTime() < from.getTime() && guard < 5000) {
-    d = addInterval(d, Math.max(1, count), unit);
-    guard++;
-  }
-  return toISO(d);
+  const start = parseISO(startISO) ?? new Date();
+  return toISO(nthOccurrence(start, firstIndexFrom(start, count, unit, from), count, unit));
 }
 
 /** Full computed view of a recurring payment. */
 export function computeRecurring(r: RecurringPayment, fromISO = todayISO()): RecurringComputed {
-  const next = nextDueFrom(r.startDate, r.intervalCount, r.intervalUnit, fromISO);
+  const start = parseISO(r.startDate) ?? new Date();
+  const from = parseISO(fromISO) ?? new Date();
+  const k0 = firstIndexFrom(start, r.intervalCount, r.intervalUnit, from);
   const upcoming: string[] = [];
-  let d = parseISO(next) ?? new Date();
   for (let i = 0; i < 4; i++) {
-    upcoming.push(toISO(d));
-    d = addInterval(d, Math.max(1, r.intervalCount), r.intervalUnit);
+    upcoming.push(toISO(nthOccurrence(start, k0 + i, r.intervalCount, r.intervalUnit)));
   }
   return {
-    nextDue: next,
+    nextDue: upcoming[0],
     monthlyEquivalent: monthlyEquivalent(r.amount, r.intervalCount, r.intervalUnit),
     upcoming,
   };
@@ -323,12 +355,16 @@ export function recurringOccurrences(
 ): string[] {
   const until = parseISO(untilISO);
   if (!until) return [];
+  const start = parseISO(r.startDate) ?? new Date();
+  const from = parseISO(fromISO) ?? new Date();
   const dates: string[] = [];
-  let d = parseISO(nextDueFrom(r.startDate, r.intervalCount, r.intervalUnit, fromISO));
+  let k = firstIndexFrom(start, r.intervalCount, r.intervalUnit, from);
+  let d = nthOccurrence(start, k, r.intervalCount, r.intervalUnit);
   let guard = 0;
-  while (d && d.getTime() <= until.getTime() && guard < 400) {
+  while (d.getTime() <= until.getTime() && guard < 400) {
     dates.push(toISO(d));
-    d = addInterval(d, Math.max(1, r.intervalCount), r.intervalUnit);
+    k++;
+    d = nthOccurrence(start, k, r.intervalCount, r.intervalUnit);
     guard++;
   }
   return dates;

@@ -10,7 +10,9 @@ import {
   nextDueFrom,
   paidSoFar,
   progressPercent,
+  recurringOccurrences,
 } from './finance-calc';
+import type { RecurringPayment } from '@/types';
 
 function payment(amount: number, isPreliminary = false): Payment {
   return { id: Math.random().toString(36), amount, date: '2020-01-01', isPreliminary };
@@ -237,5 +239,62 @@ describe('recurring payments', () => {
     expect(c.nextDue).toBe('2026-06-05');
     expect(c.upcoming[1]).toBe('2026-07-05');
     expect(c.monthlyEquivalent).toBe(30000);
+  });
+});
+
+describe('v2.179: monthly dates count from the start, not from the previous date', () => {
+  const rec = (
+    startDate: string,
+    intervalCount = 1,
+    intervalUnit: RecurringPayment['intervalUnit'] = 'month',
+  ): RecurringPayment => ({
+    id: 'r',
+    name: 'r',
+    amount: 100,
+    intervalCount,
+    intervalUnit,
+    startDate,
+    createdAt: 0,
+    updatedAt: 0,
+  });
+
+  it('31st stays the 31st after February (last day when the month is shorter)', () => {
+    expect(recurringOccurrences(rec('2026-01-31'), '2026-01-01', '2026-06-30')).toEqual([
+      '2026-01-31',
+      '2026-02-28',
+      '2026-03-31',
+      '2026-04-30',
+      '2026-05-31',
+      '2026-06-30',
+    ]);
+  });
+
+  it('next due and upcoming far from the start keep the day', () => {
+    expect(nextDueFrom('2026-01-31', 1, 'month', '2027-03-01')).toBe('2027-03-31');
+    expect(computeRecurring(rec('2026-01-30'), '2026-02-10').upcoming).toEqual([
+      '2026-02-28',
+      '2026-03-30',
+      '2026-04-30',
+      '2026-05-30',
+    ]);
+  });
+
+  it('29 Feb yearly → 28 Feb, then back to 29 in a leap year', () => {
+    expect(recurringOccurrences(rec('2024-02-29', 1, 'year'), '2024-01-01', '2028-12-31')).toEqual([
+      '2024-02-29',
+      '2025-02-28',
+      '2026-02-28',
+      '2027-02-28',
+      '2028-02-29',
+    ]);
+  });
+
+  it('weeks and days unchanged; a start in the future is the first date', () => {
+    expect(recurringOccurrences(rec('2026-03-01', 2, 'week'), '2026-03-02', '2026-04-05')).toEqual([
+      '2026-03-15',
+      '2026-03-29',
+    ]);
+    expect(nextDueFrom('2026-05-10', 3, 'day', '2026-01-01')).toBe('2026-05-10');
+    expect(nextDueFrom('2026-01-01', 3, 'day', '2026-01-05')).toBe('2026-01-07');
   });
 });

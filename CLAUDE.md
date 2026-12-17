@@ -84,30 +84,31 @@ every request of every agent.
 
 Release history (full former texts of the rules) lives in `.claude/archive/*.md` — not auto-loaded, search it with grep.
 
-| Topic | File |
-| --- | --- |
-| Slots: juiciness, orb rarity, money counting, reels, orb merging | `slots-juice.md` |
-| Slot skins | `skins.md` |
-| «Каторга»: mine, shift, mining, runes, sentence | `prison-core.md` |
-| «Каторга» economy, shop | `economy.md` |
-| Forge, pickaxes, rift, mine field | `forge-mine.md` |
-| Enchantment books, chests | `books-chests.md` |
-| Pixel props: infra (`PxStrip`, bake) + eggs; chests / books / picks | `props-pixel.md`, `props-chests.md`, `props-books.md`, `props-picks.md` |
-| Pets, eggs, ink drawing | `pets.md` |
-| Mine critters, risk game | `critters.md` |
-| Yard: events, trader | `yard.md` |
-| Square (pixel hub) | `hub.md` |
-| Forest and fishing (disabled by flags) | `forest-fishing.md` |
-| Dungeon: floors 1–15, floor engines, inventory, creative mode | `dungeon-floors.md` |
-| Dungeon П1: camera, dash, sprites, tiles, rats | `dungeon-p1.md` |
-| Boss and mob animations (animation engine, merge pitfalls, reference recipe) | `dungeon-boss-anim.md` |
-| Game UI | `game-ui.md` |
-| Pixel UI kit (`src/ui-px`, frames, fonts) + Nursery | `ui-px.md` |
-| Game shell (form factors, `--ui-scale`) + input (keyboard, gamepad, focus, bindings) | `game-shell-input.md` |
-| Translations (`t()`, 7 languages, guard test) + game settings; signature words | `i18n.md`, `i18n-glossary.md` |
-| Sound and music | `audio.md` |
-| Network, deploy, backups — full version | `deploy-network.md` |
-| App data sync: per-key revs, conflicts, merge | `storage-sync.md` |
+| Topic                                                                                | File                                                                    |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Slots: juiciness, orb rarity, money counting, reels, orb merging                     | `slots-juice.md`                                                        |
+| Slot skins                                                                           | `skins.md`                                                              |
+| «Каторга»: mine, shift, mining, runes, sentence                                      | `prison-core.md`                                                        |
+| «Каторга» economy, shop                                                              | `economy.md`                                                            |
+| Forge, pickaxes, rift, mine field                                                    | `forge-mine.md`                                                         |
+| Enchantment books, chests                                                            | `books-chests.md`                                                       |
+| Pixel props: infra (`PxStrip`, bake) + eggs; chests / books / picks                  | `props-pixel.md`, `props-chests.md`, `props-books.md`, `props-picks.md` |
+| Pets, eggs, ink drawing                                                              | `pets.md`                                                               |
+| Mine critters, risk game                                                             | `critters.md`                                                           |
+| Yard: events, trader                                                                 | `yard.md`                                                               |
+| Square (pixel hub)                                                                   | `hub.md`                                                                |
+| Forest and fishing (disabled by flags)                                               | `forest-fishing.md`                                                     |
+| Dungeon: floors 1–15, floor engines, inventory, creative mode                        | `dungeon-floors.md`                                                     |
+| Dungeon П1: camera, dash, sprites, tiles, rats                                       | `dungeon-p1.md`                                                         |
+| Boss and mob animations (animation engine, merge pitfalls, reference recipe)         | `dungeon-boss-anim.md`                                                  |
+| Game UI                                                                              | `game-ui.md`                                                            |
+| Pixel UI kit (`src/ui-px`, frames, fonts) + Nursery                                  | `ui-px.md`                                                              |
+| Game shell (form factors, `--ui-scale`) + input (keyboard, gamepad, focus, bindings) | `game-shell-input.md`                                                   |
+| Translations (`t()`, 7 languages, guard test) + game settings; signature words       | `i18n.md`, `i18n-glossary.md`                                           |
+| Sound and music                                                                      | `audio.md`                                                              |
+| Network, deploy, backups — full version                                              | `deploy-network.md`                                                     |
+| App data sync: per-key revs, conflicts, merge                                        | `storage-sync.md`                                                       |
+| Finance, notes, wardrobe: review fixes                                               | `instruments.md`                                                        |
 
 ## Context economy (for me and agents)
 
