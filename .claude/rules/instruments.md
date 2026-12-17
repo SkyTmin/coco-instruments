@@ -30,3 +30,8 @@ paths:
   returns early while it uploads (pressing save mid-upload stored the record without the photo).
   Test `photo-busy.test.ts` (jsdom, react-dom root; an effect must not return the callback's
   value — React calls it as cleanup).
+- **Note list delete has undo (v2.184)** — `removeNoteList` returns undo (list back at its index;
+  notes it detached rejoin it unless moved meanwhile; with `deleteNotes` the notes and their
+  person links come back). The UI only ever deletes with `deleteNotes = false` (notes are kept,
+  «без списка») — the review's «deletes notes without undo» was about the unused branch.
+  `NoteListsPage` keeps its confirm and shows «Список удалён · Отменить». Tests in `undo-store.test.ts`.

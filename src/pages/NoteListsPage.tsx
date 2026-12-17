@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState, Screen, SwipeRow } from '@/components/ui';
 import { IconGraph, IconList, IconPencil, IconTrash } from '@/components/icons';
+import { showUndo } from '@/components/UndoBar';
 import { useFinanceStore } from '@/store';
 import { notifySuccess, notifyWarning, selectionChanged, tapLight } from '@/lib/haptics';
 import { NotesHelpButton } from '@/components/NotesGuide';
@@ -70,7 +71,7 @@ export function NoteListsPage() {
   const askDelete = (id: string, label: string) => {
     if (window.confirm(`Удалить список «${label}»? Заметки сохранятся и станут «без списка».`)) {
       notifyWarning();
-      removeNoteList(id, false);
+      showUndo(removeNoteList(id, false), 'Список удалён');
     }
   };
 

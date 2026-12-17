@@ -56,4 +56,36 @@ describe('отмена удаления в сторе (v2.178)', () => {
     expect(s.wardrobe.some((w) => w.id === item.id)).toBe(true);
     expect(s.outfits.find((o) => o.id === outfit.id)!.itemIds).toEqual([item.id]);
   });
+
+  it('v2.184: список заметок возвращается, заметки снова в нём', () => {
+    const st = useFinanceStore.getState();
+    const list = st.addNoteList('Работа');
+    const a = st.addNote({ title: 'A', body: '', listId: list.id });
+    const b = st.addNote({ title: 'B', body: '', listId: list.id });
+    const before = JSON.stringify({
+      lists: useFinanceStore.getState().noteLists,
+      notes: useFinanceStore.getState().notes,
+    });
+
+    const undo = useFinanceStore.getState().removeNoteList(list.id, false);
+    const gone = useFinanceStore.getState();
+    expect(gone.noteLists.some((l) => l.id === list.id)).toBe(false);
+    expect(gone.notes.filter((n) => n.id === a.id || n.id === b.id).every((n) => !n.listId)).toBe(
+      true,
+    );
+
+    undo();
+    const back = useFinanceStore.getState();
+    expect(JSON.stringify({ lists: back.noteLists, notes: back.notes })).toBe(before);
+  });
+
+  it('v2.184: список вместе с заметками — тоже возвращается', () => {
+    const st = useFinanceStore.getState();
+    const list = st.addNoteList('Черновики');
+    const a = st.addNote({ title: 'C', body: '', listId: list.id });
+    const undo = useFinanceStore.getState().removeNoteList(list.id, true);
+    expect(useFinanceStore.getState().notes.some((n) => n.id === a.id)).toBe(false);
+    undo();
+    expect(useFinanceStore.getState().notes.find((n) => n.id === a.id)?.listId).toBe(list.id);
+  });
 });

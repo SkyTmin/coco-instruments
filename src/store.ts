@@ -80,6 +80,7 @@ export const DEFAULT_CALCULATOR_PREFS: CalculatorPrefs = {
 };
 import { getStorage, onRemoteChange, STORAGE_KEYS } from '@/lib/storage';
 import { putBack, putRefs, takeOut, takeRefs } from '@/lib/undo';
+import type { Removed } from '@/lib/undo';
 import { deleteAttachmentFile } from '@/lib/images';
 import type { SkinId } from '@/lib/skins';
 import {
@@ -1355,7 +1356,8 @@ interface FinanceState {
   getNote: (id: string) => Note | undefined;
   addNoteList: (name: string, emoji?: string) => NoteList;
   updateNoteList: (id: string, patch: Partial<Pick<NoteList, 'name' | 'emoji'>>) => void;
-  removeNoteList: (id: string, deleteNotes?: boolean) => void;
+  /** Returns «undo»: the list comes back and its notes rejoin it (v2.184). */
+  removeNoteList: (id: string, deleteNotes?: boolean) => () => void;
   getNoteList: (id: string) => NoteList | undefined;
 
   addPerson: (draft: PersonDraft) => Person;
@@ -2472,20 +2474,43 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   removeNoteList: (id, deleteNotes = false) => {
-    const noteLists = get().noteLists.filter((l) => l.id !== id);
+    const lists = takeOut(get().noteLists, (l) => l.id === id);
     let notes = get().notes;
     let personNoteLinks = get().personNoteLinks;
+    let goneNotes: Removed<Note>[] = [];
+    let goneLinks: Removed<PersonNoteLink>[] = [];
+    // Notes that stay but lose the list — undo puts them back into it.
+    const detached = new Set<string>();
     if (deleteNotes) {
-      const goneIds = new Set(notes.filter((n) => n.listId === id).map((n) => n.id));
-      notes = notes.filter((n) => !goneIds.has(n.id));
-      personNoteLinks = personNoteLinks.filter((link) => !goneIds.has(link.noteId));
+      const n = takeOut(notes, (x) => x.listId === id);
+      const goneIds = new Set(n.removed.map((r) => r.item.id));
+      const l = takeOut(personNoteLinks, (link) => goneIds.has(link.noteId));
+      notes = n.kept;
+      personNoteLinks = l.kept;
+      goneNotes = n.removed;
+      goneLinks = l.removed;
     } else {
       // Keep the notes, just detach them from the (now gone) list.
-      notes = notes.map((n) => (n.listId === id ? { ...n, listId: undefined } : n));
+      notes = notes.map((n) => {
+        if (n.listId !== id) return n;
+        detached.add(n.id);
+        return { ...n, listId: undefined };
+      });
     }
-    set({ noteLists, notes, personNoteLinks });
-    persistNotes(notes, noteLists, get().tagPages);
+    set({ noteLists: lists.kept, notes, personNoteLinks });
+    persistNotes(notes, lists.kept, get().tagPages);
     if (deleteNotes) persistPeople(peopleSnapshot(get()));
+    return () => {
+      const noteLists = putBack(get().noteLists, lists.removed);
+      let back = putBack(get().notes, goneNotes);
+      // Only notes still without a list rejoin it — one moved elsewhere meanwhile stays put.
+      if (detached.size) {
+        back = back.map((n) => (detached.has(n.id) && !n.listId ? { ...n, listId: id } : n));
+      }
+      set({ noteLists, notes: back, personNoteLinks: putBack(get().personNoteLinks, goneLinks) });
+      persistNotes(back, noteLists, get().tagPages);
+      if (deleteNotes) persistPeople(peopleSnapshot(get()));
+    };
   },
 
   getNoteList: (id) => get().noteLists.find((l) => l.id === id),
