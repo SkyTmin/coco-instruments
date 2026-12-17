@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Obligation, Person, PersonPromise, RecurringPayment, ReminderPrefs } from '@/types';
-import { buildAllReminders, buildPeopleReminders, buildReminders } from './reminders';
+import { buildAllReminders, buildPeopleReminders, buildReminders, fireAtFor } from './reminders';
 import { todayISO } from './date';
 
 const prefs: ReminderPrefs = { enabled: true, leads: [0], hour: 9, minute: 0 };
@@ -18,6 +18,9 @@ function rec(p: Partial<RecurringPayment> = {}): RecurringPayment {
     ...p,
   };
 }
+
+/** Wall-clock Moscow time of a timestamp, read through the UTC getters. */
+const msk = (t: number) => new Date(t + 3 * 3600000);
 
 describe('buildReminders', () => {
   it('returns nothing when globally disabled', () => {
@@ -40,9 +43,9 @@ describe('buildReminders', () => {
 
   it('uses a per-item custom time', () => {
     const out = buildReminders([], [rec({ notifyLeads: [0], notifyTime: '20:30' })], prefs);
-    const d = new Date(out[0].fireAt);
-    expect(d.getHours()).toBe(20);
-    expect(d.getMinutes()).toBe(30);
+    const d = msk(out[0].fireAt);
+    expect(d.getUTCHours()).toBe(20);
+    expect(d.getUTCMinutes()).toBe(30);
   });
 
   it('excludes items with notify === false', () => {
@@ -101,8 +104,8 @@ describe('buildPeopleReminders (v2.174)', () => {
       'Сегодня день рождения: Хатижа (17 февраля)',
     ]);
     // Same time as payment reminders.
-    expect(new Date(thisYear[2].fireAt).getHours()).toBe(9);
-    expect(new Date(thisYear[0].fireAt).getDate()).toBe(10);
+    expect(msk(thisYear[2].fireAt).getUTCHours()).toBe(9);
+    expect(msk(thisYear[0].fireAt).getUTCDate()).toBe(10);
   });
 
   it('text for 3 days, own leads, and the off switch', () => {
@@ -159,5 +162,19 @@ describe('buildPeopleReminders (v2.174)', () => {
     const out = buildAllReminders([], [], { people: many, promises: [] }, prefs);
     expect(out.length).toBe(300);
     expect(out.every((r, i) => i === 0 || out[i - 1].fireAt <= r.fireAt)).toBe(true);
+  });
+});
+
+describe('v2.182: reminder time is Moscow time whatever the phone zone', () => {
+  it('fireAtFor gives 09:00 MSK = 06:00 UTC, lead days back', () => {
+    expect(new Date(fireAtFor('2026-03-10', 0, 9, 0)).toISOString()).toBe(
+      '2026-03-10T06:00:00.000Z',
+    );
+    expect(new Date(fireAtFor('2026-03-10', 2, 0, 30)).toISOString()).toBe(
+      '2026-03-07T21:30:00.000Z',
+    );
+    expect(new Date(fireAtFor('2026-01-01', 1, 23, 59)).toISOString()).toBe(
+      '2025-12-31T20:59:00.000Z',
+    );
   });
 });

@@ -21,3 +21,7 @@ paths:
   home «Сегодня», forecast) walks the schedule with `paidSoFar` (real payments, any date):
   installment k shows `min(amount, cumulativeScheduled_k − paid)`, skipped below 0.5 ₽.
   `computeObligation.nextPaymentDate` skips covered installments too. Tests «v2.181: …».
+- **Reminder time is Moscow time (v2.182)** — `fireAtFor` in `reminders.ts` builds the timestamp
+  from the date's numbers as UTC+3 (`MSK_OFFSET_MS`, Moscow has no DST), and the «today» floor is
+  the Moscow day. The UI says «МСК»; before, a phone in another zone fired at local time. Keys
+  unchanged (the server's `sent` by key still dedupes). Test «v2.182» passes under any `TZ`.

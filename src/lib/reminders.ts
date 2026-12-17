@@ -35,10 +35,12 @@ export function peopleReminderPrefs(prefs: ReminderPrefs): PeopleReminderPrefs {
 
 const DAY = 86400000;
 
-function todayStartMs(): number {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
+/** Moscow is UTC+3 all year (no daylight saving since 2014). */
+const MSK_OFFSET_MS = 3 * 3600000;
+
+/** Start of today in Moscow, as a timestamp. */
+function todayStartMs(now = Date.now()): number {
+  return Math.floor((now + MSK_OFFSET_MS) / DAY) * DAY - MSK_OFFSET_MS;
 }
 
 /** Parse "HH:MM" → {h,m}, falling back to the global prefs time. */
@@ -50,13 +52,15 @@ function parseTime(t: string | undefined, prefs: ReminderPrefs): { h: number; m:
   return { h: prefs.hour, m: prefs.minute };
 }
 
-/** Fire time for a due date and a lead, at a given hour:minute, in local ms. */
-function fireAtFor(dueISO: string, lead: number, h: number, m: number): number {
+/**
+ * Fire time for a due date and a lead, at hour:minute MOSCOW time (the settings say «МСК»), as a
+ * timestamp. Built from the date's numbers, so the phone's own time zone does not matter — on a
+ * phone set to another zone «09:00 МСК» used to fire at 09:00 local.
+ */
+export function fireAtFor(dueISO: string, lead: number, h: number, m: number): number {
   const d = parseISO(dueISO);
   if (!d) return 0;
-  d.setDate(d.getDate() - lead);
-  d.setHours(h, m, 0, 0);
-  return d.getTime();
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() - lead, h, m) - MSK_OFFSET_MS;
 }
 
 /**
@@ -142,7 +146,7 @@ export function buildPeopleReminders(
   if (!pp.enabled) return [];
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
-  const floor = today.getTime();
+  const floor = todayStartMs(now.getTime());
   const horizon = now.getTime() + 120 * DAY;
   const out: ReminderItem[] = [];
   const push = (item: ReminderItem) => {
